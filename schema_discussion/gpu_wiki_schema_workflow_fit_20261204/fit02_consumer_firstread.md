@@ -1,0 +1,10 @@
+# R2 B 首读记录
+
+这一页写在读取 R1 报告之前，保存实际选择和误入的分支。检索由本地调查者执行，模型可见范围按入口提示另行区分。
+
+1. 从 `schema_optimize/README.md`、`schema_implement/README.md`、各自固定 prompt、`schema_workflow/examples/vector_add/{README,task}.md` 开始。Optimize 允许读给定 snapshot 与当前 candidate，Implement 读固定 Schema 与 references。例子 README 指向可核对的 vector_add-006。查 result → v001/implement/attempts/02/feedback.json → materials 路径、root 的 Wiki.Programming.Language → v001/optimize/01/input/manifest.json。按原位置和 SHA 找到扁平材料 `0031/triton_3_7_1_language.json`，`0030/environment.json`；命中的是上游 Triton 版本/commit 及具体 API 文本，GPU 总 Wiki 未进入此历史工作窗。输入说明以 Python wrapper/Triton 区分，固定反馈的 Python 3.12.3 比环境缓存多一项。
+2. 核 kernel.py 的 `tl.load(...,other=0.0)` / `tl.store` 及 overlap，核 case 0..6。006 实测七例全过，5.120–7.136 μs，中位数，计时样本 43–47。我的交接是保留该设计，无已知具体修复；没有用户设定的速度阈值。既有 Optimize 也 keep，但 notes 的“~80% overhead”不能由独立 profiler 与 eager 时窗相减证明，Task 的文字亦不能将毫秒预算变成观测的100个样本。旁路真实负例 005：`needs_input`、0 cases、空 environment、无 request/response，缺已绑定的假掩码访存依据，不能把 006 的后续数据前移给 005；006 attempt 01 则是 422 并非算法错误。
+3. 在实际 MoE 提取 Schema（`schema_wiki/aka-cuda-operators-20261030/operators/moe/nvfp4_fused_moe`）从 dispatch→root 的 Source 和 Hardware_specification→同批 kernel_wiki 中 README、candidate 与 performance/ncu/result.json。当前 Schema 硬件、软件与 Wiki 指针为空；原材料使用 L20D，不能因上层常把其称 B300 便认证同一板型。源码分支 fin16/fin4/fin8 跟 route、形状、覆盖环境有关；root 选 fin8，split_k 选 fin4，不能替换。广义搜 `finalize` 落到 GPU Wiki 的 E50005，上面的 do_finalize 及张量/列表返回是另一个问题，并不证明 fin4/8 的选优。真实工作窗没有 GPU Wiki 根目录；只有调查者从仓库 README 的 GPU Wiki 链，按卡/工具导航另行找到它。E40002 的 case 7 有 7 launches×5，历史 L20D NCU 2025.4.1.0 的 133.152 µs 是五窗各自相加后取中位数，不能给别的节点或 B300 候选当结果。
+4. 独立的具名 B300 检查从 `gpu_wiki/README.md` 的按工具链接→E40001 #gemm-hot。4096³ BF16、tile 256×128 和同动作原值给 1307.584 GB/s；256×256 的另一行/另窗 graph 各有分母。Profile 阅读路径另能从 profile/README→Nsight Compute→SM103→2025.4.0.0。E10001 的 identity/实际 B300 SXM6 AC 与 L20D OEM SKU 缺项、E10006 的 H100 SXM sm_90 对照，排除跨板泛化。B300 后续计划要同卡同输入同 scope 对照 tile，当前目标缺 report 的指标绝不代填。这个案例是引用既有具名 B300 实验制定计划，并无新候选或提交。
+
+复核时保留两条边界：历史 006 用 `dispatch.md`，不能冒充本版 `dispatch.yaml` 的有效输入；工作窗中的可读材料和人在 checkout 可发现的资料是不同的集合。下轮试验将另用当前 vector_add/schema 与临时 run 调 host 接口。

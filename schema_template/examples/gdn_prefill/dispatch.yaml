@@ -1,0 +1,43 @@
+designs:
+  root:
+    method: Each persistent CTA carries 64 value/state rows through paired chunk inverses and recurrent updates, with two MMA issuers and sequence-bounded TMA
+    workload: Packed multi-sequence BF16 GDN, B=2..16 and total tokens<=16384, with explicit FP32 initial and final state
+changes:
+  single_sequence:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::GDN.LOAD
+        - DESIGN.Tile_pipeline::GDN.SCALAROUTPUT
+        - DESIGN.Tile_pipeline::GDN.Storage.gatering
+        - DESIGN.Tile_pipeline::GDN.Storage.betaring
+        - DESIGN.Tile_pipeline::GDN.INVERSE
+        - DESIGN.Tile_pipeline::GDN.RECURRENCE
+        - DESIGN.Tile_pipeline::GDN.MMA1
+    workload: B=1 on the public M64 path, including zero and continuation initial-state modes
+    details:
+      - CTA id gives the head and value half over [0,T). Embedded Q/K/V/O descriptors use fixed bounds. INDEX_CAST still converts cu_seqlens to int32 even though the core does not read cu32
+      - Prefetch alpha and beta for chunks 0 and 1 into separate two-slot [64,4] FP32 raw rings. At c, wait on slot c%2 and phase (c//2)%2, read the head column, sync_warp and fence async.shared before issuing c+2
+      - Write the prefixes and beta to five-slot gatering/betaring and signal ready once. INVERSE and RECURRENCE wait on slot c%5 and phase (c//5)%2. Four-chunk lookahead and completed O stores pace reuse without empty-stage returns
+      - One barrier carries stateoperand, r and the joint ubar/udec notification from RECURRENCE to MMA1 with phases c&1, (c+1)&1 and c&1. The ks/u/s chain prevents lapping. MMA1 consumes both final operands after the last notification
+  value_rows:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::GDN.Decomposition.Partition.value_dim
+        - DESIGN.Work_schedule::GDN.Mapping
+        - DESIGN.Tile_pipeline::GDN.Storage.kring
+        - DESIGN.Tile_pipeline::GDN.INVERSE
+        - DESIGN.Tile_pipeline::GDN.RECURRENCE
+    workload: Internal launcher with value_rows_override=128 on the same packed inputs
+    details:
+      - M128 takes all 128 value rows per CTA, reducing B*64 jobs to B*32. V/O and state tiles double, the K ring shrinks from four slots to three, and state is captured as a full tile before decay. Repartition the TMEM/SMEM transfers
+      - Both row sizes keep the seven matrix products, paired inverse, 64-token chunk and same-chunk output. M64 returns qk after register capture. M128 returns it only after writing the weighted bmat to shared memory
+code_selects:
+  - details:
+      - Model.forward casts cu_seqlens and fixes value_rows_override=64. B=1 selects single_sequence and B>1 uses root with dynamic descriptors. Internal get_gdn_launch_metadata also accepts 128
+      - Only B=1,M64,T%128=0 drops the scalar tail predicate. If T%64=0 but T%128!=0 the chunk pair includes a fully padded chunk. The explicit initial state is loaded in both zero and continuation modes
+      - The single-sequence static-scale branch tests Python scale==key_dim**-0.5. At key_dim=128 the input generator's 1/math.sqrt(128) differs by one binary64 ULP and rounds to the same FP32 value
+coverage:
+  - details: The public contract requires nonempty sequences, BF16 inputs and explicit FP32 states, including a supplied zero state. Omitted states, other dtypes, checkpoints and state pools belong to the wider internal API
+  - details: Multi-sequence descriptor updates have no established ordering against old in-flight Q/K/V descriptor reads. Calls sharing the per-device descriptor workspace have no cross-stream exclusion

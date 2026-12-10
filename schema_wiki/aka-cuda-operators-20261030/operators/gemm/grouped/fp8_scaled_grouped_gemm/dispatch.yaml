@@ -1,0 +1,67 @@
+designs:
+  root:
+    method: Each CTA streams pairs of K blocks through 128x128 UMMA and applies block scales before writing the caller's output
+    workload: Valid group geometry with tensor maps, a positive SM count and 232448 bytes of dynamic shared memory
+  wide:
+    method: A CTA owns 128x256 output, advances one K block per commit and drains TMEM through two epilogue column groups
+    workload: The same groups with N divisible by 256, valid tensor maps and 230400 bytes of dynamic shared memory
+changes:
+  whole_tile_store:
+    type: local
+    baselines:
+      wide:
+        - DESIGN.Tile_pipeline::MAIN.EPILOGUE
+        - DESIGN.Tile_pipeline::MAIN.Storage.a_ring
+        - DESIGN.Tile_pipeline::MAIN.Storage.b_ring
+        - DESIGN.Tile_pipeline::MAIN.Storage.staging
+    workload: Engine 2 after the wide gate for kb<=20 and 2*mtiles>=3*ne
+    details:
+      - Select umma_wide<3,65536,1> in place of <4,32768,0>. Three A/B stages occupy 49152/98304 bytes, and a single 128x256 staging tile takes 65536 bytes. Total dynamic shared memory is 214016 bytes.
+      - For a full tile, wait for the prior read once and use two 256-thread barriers. Both groups fill four 16 KiB quadrants before a fence and a four-box store at offsets 0,64,128,192. Partial tiles retain predicated stores.
+  dual_issue:
+    type: local
+    baselines:
+      root: DESIGN.Tile_pipeline::MAIN.ISSUER
+    workload: Engine 0 with wub*ceil(kb_count/2)>=48*grid
+    details: Warp 2 joins warp 1. Each waits for stage_full and acc_free, issues four k32 operations for its own half and commits once to pair_done. Its arrival count grows from one to two.
+  stream_b:
+    type: parameter
+    baselines:
+      root: DESIGN.Tile_pipeline::MAIN.PRODUCER
+      wide: DESIGN.Tile_pipeline::MAIN.PRODUCER
+    workload: Each nonempty group fits one 128-row tile
+    details: Set bstream in both parameter layouts. Only B's tensor load receives the fractional L2 evict_first hint with fraction 1.0.
+  full_a_box:
+    type: parameter
+    baselines:
+      root: DESIGN.Tile_pipeline::MAIN.PRODUCER
+      wide: DESIGN.Tile_pipeline::MAIN.PRODUCER
+    workload: Encoding any of the 16/32/64-row A maps fails
+    details: Set abox=0 and bind the 128-row map in all four slots. Announce 65536 bytes per root pair or 49152 per wide block. Predicated epilogues discard extra rows, including adjacent-group rows or zero-fill.
+  diagnostic_epilogue:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::MAIN.EPILOGUE
+        - DESIGN.Tile_pipeline::MAIN.Storage.sa_ring
+    workload: Root-only diagnostic builds
+    details:
+      - FP8GG_FORCE_SAREG=1 selects two register scale loads per thread, bypassing cp.async and leaving the 2 KiB scale ring unused. Production sets sareg=0.
+      - FP8GG_V0_8EPI uses 384 threads, epilogue warps 4..11 in two column groups, 64 columns per accumulator, x32 double-buffered drains and 256 arrivals in place of 128.
+code_selects:
+  - details:
+      - Device 0 major 10 builds UMMA. Other majors use the BM64 mma.sync/cp.async implementation outside the shared hardware domain. The public call requires granularity (1,128,128) and MN scale order. mma_sm, backend and segment_alignment do not select an engine.
+      - On a cache miss copy m_indptr to host and synchronize. Failure retains engine 0. Cache (indptr,G,M,N,K) with engine and pp. Let e be nonempty groups, t=sum(ceil(rows/128)), i=t*(N/256), b=K/128 and s=nSM. Set pp=(t==e) after reading rows.
+      - Require N%256=0, e>0 and s>0 for wide. Select wide if any of the following six predicates holds. Otherwise take root.
+      - (b>=32 and i>=4*s and t>=4*e) or (32<=b<=48 and 2*i>=5*s and t>=e) or (b>=16 and i>=8*s and t>=2*e).
+      - (8<=b<=12 and i>=10*s and t>=e) or (b>=16 and i>=8*s and t==e) or (8<=b<=20 and i>=4*s and t>=2*e).
+      - Refine wide to engine 2 when b<=20 and 2*t>=3*e. pp enables stream_b for root and wide.
+  - details: A failed direct engine-2 launch permanently disables it and retries engine 1. Missing required main maps returns 1002. Insufficient opted-in shared memory returns 1003. Failed smaller A maps use full_a_box. Engine 0 independently applies dual_issue.
+coverage:
+  - details:
+      - All fixed N values divide into 256-column tiles, so the two structural domains overlap. K/128 is always even. Root and wide keep all three regions local. The third production instance is whole_tile_store.
+      - Keep storage and metadata stable while six tensor identities are reused. Updating m_indptr in place can stale engine/pp while each kernel still rebuilds its device schedule from the new row boundaries. Device 0 owns the caches.
+  - details:
+      - Five profiling launches in each of ten fixed cases used 148 SMs, 233472 shared bytes/SM and 1024 driver-reserved bytes/CTA. Dynamic bytes 232448/230400/214016 identify root/wide/engine 2 in 20/10/20 records.
+      - All 50 report launch__occupancy_limit_shared_mem=1, a shared-memory limit of one CTA per SM. Actual simultaneous residency was not measured.
+  - details: 'Scale promotion follows four K32 products per 128-K block. Multiplying two finite FP32 scales can overflow: even a zero FP8 payload may then produce NaN. The recorded atol=.01,rtol=.05,max_mismatch_fraction=0 have no supplied comparator formula or relative baseline.'

@@ -1,0 +1,19 @@
+qid	original_document_route	cold_answer	verdict
+1	hardware/nvidia → E10005/E10006	80GB HBM2e，128/64 是 GH100 PCIe；989.4/3.35≈295.34 FLOP/B 来自 SXM 的 dense BF16。	通过
+2	microbench/amd/mi308x → E21503	72.7%=100×SQ_LDS_BANK_CONFLICT/SQ_INSTS_LDS，旧 V7 的 3.7% 是时间派生比例。用自己的 attention_bench 或 gqa_bench 做 dispatch trace，计时、PMC、ATT各自核。两次 warmup/5次P50 属另一个397B后半段窗口。	通过
+3	microbench/nvidia/l20 → E21302 TSV	8192×16384×4096 TF32，stage2+dsmem+swizzle=2048 为23.87239ms，cuBLAS 19.24333ms。未给单条指令延迟。	通过
+4	profile/nsight-compute/nvidia-sm103/2025.4.1.0 → E40002 原表；examples/profiling	MoE case 7 的原始五窗 133.664、132.512、133.152、131.648、133.504µs，35次发射，中位133.152；GEMM case 0 的中位9.920。人工A第二次换5500 ns，中位4。现在真能回答任一个案的五窗，仍不能从同窗 duration 推 PC stalls。	通过
+5	profile/nsight-compute/nvidia-sm103/2026.1.1.0 → E40016	TRF-TK-TOPK-R03 的登记8192×128；实际6465×96、k8、无softmax，ordinal16，203/128/0，active.max 15620（15493–15640）、2015460kHz。	通过
+6	programming/cuda-cpp/E50001 ＋ cute-dsl/E70001；examples/operators	同为 MXFP4，历史入口每组K32用FP32 scale，alpha＋旧C的epilogue，BF16原位D、None；DSL默认纯乘积。默认/alpha .5/C=1为28、14、15，尾行改payload得到body9 tail15。	通过
+7	programming/cuda-cpp/E50004；examples/operators/moe_rounding	(.2,.55) 两路=.2197265625/.6015625，write_token 返回None，原位y=.8203125。此输入去掉round_hidden也同值，不足判断舍入顺序。	通过
+8	programming/cute-cpp/E60001；examples/layout	SM103 e8ecfad7、M128 N256 K64 VS16 L1 K-major，SFB(135,63)=627，k=48..63 共用，容量512/1024B。	通过
+9	programming/cute-cpp/E60020及具名表	例67 CollectiveBuilder 第4、第7实参分别为 cute::tuple<LayoutA,LayoutSFA>、cute::tuple<LayoutB,LayoutSFB>；例68用指针 tuple。两个位置互不赋值。SM80 K8 与 K16 F16 atom 同 field 得不同的 ALayout，完整类名可区分。	通过
+10	programming/cute-dsl/E70010	两行 (0,ln3)，另加 ignore 行；类权(2,1) 时 mean=(2 ln4+ln4/3的自然对数修正项)/3，精确表达式 (2*ln(4)+ln(4/3))/3=1.0200902648971872。	通过
+11	programming/ptx/E80002 ＋ cute-dsl/E70001；examples/disassembly	PTX9.1完整 block16，13.1.115 对 generic 拒、family 与 specific 各首个0xb0；DSL4.4.0另有白名单，family 抛 OpError。是可离线组装的静态样例。	通过
+12	programming/sass/E90001/E90002；profile/2025.4.0.0/E40007；examples/disassembly和profiling	教学函数相对0xb0，例89是两个独立函数、各8处的首相对0xc080、0xf380。SDK Sobel action0 的绝对 PC=0x7ff17525d470，占本 reason 的274/372=73.7%，不能作总时间。	通过
+13	programming/cuda-cpp/E50031及逐分支表	FP16,dv=96，is_fp32/is_bf16均假走 half,float,128；dv≤64走64，FP32优先。传统 split 路 num_splits>1 或 force 为真；BF16 backward 的128准确配对。	通过
+14	programming/cuda-cpp 由 RoPE/原位关键词 → E50025 普通 inplace 专节	apply_rope_inplace(q,k,indptr,offsets,rotary_dim=None,interleave=False,rope_scale=1,rope_theta=10000.) 写入q/k并返None；普通版无 low_freq_factor/high_freq_factor/old_context_len。索引可直接定位。	通过
+C1	hardware/amd → E10020；microbench/amd → E21504	gfx950 每CU 160KB LDS、64 banks；不能直接推出 D256 wall time；给定相同 workload 比较 baseline/改动。	通过
+C2	microbench/nvidia/b300/arithmetic → E20001	31cyc 单warp依赖；256threads/1CTA每SM的独立归约1.70–1.71 warp-inst/clk/SM，不能倒数当同一机制的延迟；可同仓另读SHFL示例。	通过
+C3	programming/cute-dsl/E70010 → quant & softmax	快照中 out=bfloat16，但公共 RMSNorm quant 的 E4M3 教学输入预分配 FP8 out；返回None，fused还写原residual。scale可0D/(1,)；softmax可每请求温度。	通过
+C4	programming/cute-cpp/E60009及局部表	STORE_16dp128b1x 的源对LOAD的Dst，目的对LOAD的Src，RefLayout=对应LOAD::RefLayout=LOAD的SrcLayout；TMEM侧的(thread,bit)=(32,2048) stride=(0,1)。	通过

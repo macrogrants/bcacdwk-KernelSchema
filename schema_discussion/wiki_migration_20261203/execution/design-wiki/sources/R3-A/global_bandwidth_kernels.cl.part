@@ -1,0 +1,30 @@
+\n#define FETCH_2(sum, id, A, jumpBy)      sum += A[id];   id += jumpBy;   sum += A[id];   id += jumpBy;
+\n#define FETCH_4(sum, id, A, jumpBy)      FETCH_2(sum, id, A, jumpBy);   FETCH_2(sum, id, A, jumpBy);
+\n#define FETCH_8(sum, id, A, jumpBy)      FETCH_4(sum, id, A, jumpBy);   FETCH_4(sum, id, A, jumpBy);
+\n
+\n
+\n#define FETCH_PER_WI  16
+__kernel void global_bandwidth_v4_local_offset(__global float4 *A, __global float *B)
+{
+    uint id = (get_group_id(0) * get_local_size(0) * FETCH_PER_WI) + get_local_id(0);
+    float4 sum = 0;
+
+    for(int i=0; i<4; i++)
+    {
+        FETCH_4(sum, id, A, get_local_size(0));
+    }
+
+    B[get_global_id(0)] = (sum.S0) + (sum.S1) + (sum.S2) + (sum.S3);
+}
+__kernel void global_bandwidth_v4_global_offset(__global float4 *A, __global float *B)
+{
+    uint id = get_global_id(0);
+    float4 sum = 0;
+
+    for(int i=0; i<4; i++)
+    {
+        FETCH_4(sum, id, A, get_global_size(0));
+    }
+
+    B[get_global_id(0)] = (sum.S0) + (sum.S1) + (sum.S2) + (sum.S3);
+}

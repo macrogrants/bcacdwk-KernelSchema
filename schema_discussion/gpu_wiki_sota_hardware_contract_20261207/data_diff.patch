@@ -1,0 +1,860 @@
+--- a/schema_template/examples/README.md
++++ b/schema_template/examples/README.md
+@@ -15,3 +15,3 @@
+ 
+-固定源码为 [Kernel Wiki 四题快照](../../kernel_wiki/aka-four-problems-20261019/README.md)（`KernelSchema@3d64ad35900a0e6a66d6f93da34108fbceba0daf:kernel_wiki/aka-four-problems-20261019`），各题的合同、host、核心 kernel、参考实现、输入与证据入口见 [SOURCES.md](../../schema_discussion/template_examples_20261117/SOURCES.md)。该快照独立于 Kernel Wiki 44 题主批次，实现与实验证据不互换。四例的目标设备统一记为 NVIDIA B300，原始环境记录使用 L20D/SM103。各 root 的 Wiki 指向 NVIDIA 硬件、B300 微测、CuTe DSL、PTX、SASS、SM103 分析工具、本题实现与同类算子设计的目录。查阅资料时按实现栈 CuTe DSL 4.6.1 和实际运行条件选择条目。
++固定源码为 [Kernel Wiki 四题快照](../../kernel_wiki/aka-four-problems-20261019/README.md)（`KernelSchema@3d64ad35900a0e6a66d6f93da34108fbceba0daf:kernel_wiki/aka-four-problems-20261019`），各题的合同、host、核心 kernel、参考实现、输入与证据入口见 [SOURCES.md](../../schema_discussion/template_examples_20261117/SOURCES.md)。该快照独立于 Kernel Wiki 44 题主批次，实现与实验证据不互换。四例的目标设备统一记为 NVIDIA B300，原始环境记录使用 L20D/SM103。各 root 的 Wiki 指向 NVIDIA 硬件、B300 微测、CuTe DSL、PTX、SASS、SM103 分析工具，以及 `/KernelSchema/kernel_wiki` 和 `/KernelSchema/schema_wiki` 两个案例库根目录。查阅资料时按实现栈 CuTe DSL 4.6.1 和实际运行条件选择条目。
+ 
+--- a/schema_template/examples/fa4_decode/root.yaml
++++ b/schema_template/examples/fa4_decode/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@3d64ad35900a0e6a66d6f93da34108fbceba0daf:kernel_wiki/aka-four-problems-20261019/fa4_decode/aka_solution/solution.py::Model.forward
+-  Version: 12
++  Version: 13
+   Dispatch:
+@@ -75,6 +75,8 @@
+     Feature:
+-      smem: CTA-lifetime shared storage, addressable by cluster peers while its owner remains alive
+-      tmem: Explicitly allocated Tensor Core storage, separate from SMEM
+-      register: Thread-private registers backed by the SM register file
+-      asynchronous_execution: Transfers and MMA require primitive-specific completion and visibility guarantees
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+@@ -90,4 +92,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-four-problems-20261019/fa4_decode
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/fmha
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103
+--- a/schema_template/examples/fa4_prefill/README.md
++++ b/schema_template/examples/fa4_prefill/README.md
+@@ -4,3 +4,3 @@
+ 
+-固定来源为 `KernelSchema@3d64ad35900a0e6a66d6f93da34108fbceba0daf:kernel_wiki/aka-four-problems-20261019/fa4_prefill/aka_solution`（v37 延续树，v43 包标签），入口链为 `solution.py:Model.forward` → `flash_attn/cute/interface.py:_flash_attn_fwd`，主核与归并分别为 `sm100_hd256_2cta_fmha_forward.py` 和 `flash_fwd_combine.py`。公开 Contract 的批量上界 `16` 取自 `shape_train.json` 的显式 domain。目标设备为 NVIDIA B300，原始环境记录为 L20D/SM103。root 的 Wiki 指向 CuTe DSL 编程资料与同类 FMHA 设计目录，使用时核对 4.6.1 的接口。
++固定来源为 `KernelSchema@3d64ad35900a0e6a66d6f93da34108fbceba0daf:kernel_wiki/aka-four-problems-20261019/fa4_prefill/aka_solution`（v37 延续树，v43 包标签），入口链为 `solution.py:Model.forward` → `flash_attn/cute/interface.py:_flash_attn_fwd`，主核与归并分别为 `sm100_hd256_2cta_fmha_forward.py` 和 `flash_fwd_combine.py`。公开 Contract 的批量上界 `16` 取自 `shape_train.json` 的显式 domain。目标设备为 NVIDIA B300，原始环境记录为 L20D/SM103。root 的 Wiki 指向 CuTe DSL 编程资料及 Kernel Wiki、Schema Wiki 两库根目录，使用时核对 4.6.1 的接口。
+ 
+--- a/schema_template/examples/fa4_prefill/root.yaml
++++ b/schema_template/examples/fa4_prefill/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@3d64ad35900a0e6a66d6f93da34108fbceba0daf:kernel_wiki/aka-four-problems-20261019/fa4_prefill/aka_solution/solution.py::Model.forward
+-  Version: 9
++  Version: 10
+   Dispatch:
+@@ -74,6 +74,8 @@
+     Feature:
+-      smem: CTA-lifetime shared storage, addressable by cluster peers while its owner remains alive
+-      tmem: Explicitly allocated Tensor Core storage, separate from SMEM.
+-      register: Thread-private registers backed by the SM register file
+-      asynchronous_execution: Asynchronous transfers and MMA require their primitive-specific completion and visibility guarantees
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+@@ -89,4 +91,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-four-problems-20261019/fa4_prefill
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/fmha
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103
+--- a/schema_template/examples/gdn_prefill/README.md
++++ b/schema_template/examples/gdn_prefill/README.md
+@@ -19,2 +19,2 @@
+ 
+-源码限制：多序列逐工作更新 Q/K/V TMA descriptor 相对旧在途读取缺少顺序保证；descriptor workspace 按设备跨调用缓存，无并发或跨流互斥；fast `log2/exp2` 无独立误差界。目标设备为 NVIDIA B300，原始环境记录为 L20D/SM103、CuTe DSL 4.6.1。root 的 Wiki 提供 B300 微测与线性注意力设计目录。
++源码限制：多序列逐工作更新 Q/K/V TMA descriptor 相对旧在途读取缺少顺序保证；descriptor workspace 按设备跨调用缓存，无并发或跨流互斥；fast `log2/exp2` 无独立误差界。目标设备为 NVIDIA B300，原始环境记录为 L20D/SM103、CuTe DSL 4.6.1。root 的 Wiki 提供 B300 微测入口及 Kernel Wiki、Schema Wiki 两库根目录。
+--- a/schema_template/examples/gdn_prefill/root.yaml
++++ b/schema_template/examples/gdn_prefill/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@3d64ad35900a0e6a66d6f93da34108fbceba0daf:kernel_wiki/aka-four-problems-20261019/gdn_prefill/aka_solution/solution.py::Model.forward
+-  Version: 10
++  Version: 11
+   Dispatch:
+@@ -54,6 +54,8 @@
+     Feature:
+-      smem: CTA-lifetime shared storage, addressable by cluster peers while its owner remains alive
+-      tmem: Explicitly allocated Tensor Core storage, separate from SMEM.
+-      register: Thread-private registers backed by the SM register file
+-      asynchronous_execution: Asynchronous transfers and MMA require their primitive-specific completion and visibility guarantees
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+@@ -69,4 +71,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-four-problems-20261019/gdn_prefill
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/linear_attention
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103
+--- a/schema_template/examples/qsa_prefill/README.md
++++ b/schema_template/examples/qsa_prefill/README.md
+@@ -22,2 +22,2 @@
+ 
+-源码限制：未写的 `qblk` padding 行参与修正投票；单槽 `halfmax` 仅在两半写入后同步一次，下一片覆写前无 peer 读完屏障；fast `exp2` 与 `rcp_fast` 无独立误差界；缓存 workspace 无跨 stream 隔离，CUDA Graph 重放不更新 host ticket `base`。目标设备为 NVIDIA B300，原始环境记录为 L20D/SM103、CuTe DSL 4.6.1。root 的 Wiki 提供 B300 微测与稀疏注意力设计目录。
++源码限制：未写的 `qblk` padding 行参与修正投票；单槽 `halfmax` 仅在两半写入后同步一次，下一片覆写前无 peer 读完屏障；fast `exp2` 与 `rcp_fast` 无独立误差界；缓存 workspace 无跨 stream 隔离，CUDA Graph 重放不更新 host ticket `base`。目标设备为 NVIDIA B300，原始环境记录为 L20D/SM103、CuTe DSL 4.6.1。root 的 Wiki 提供 B300 微测入口及 Kernel Wiki、Schema Wiki 两库根目录。
+--- a/schema_template/examples/qsa_prefill/root.yaml
++++ b/schema_template/examples/qsa_prefill/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@3d64ad35900a0e6a66d6f93da34108fbceba0daf:kernel_wiki/aka-four-problems-20261019/qsa_prefill/aka_solution/solution.py::Model.forward
+-  Version: 13
++  Version: 14
+   Dispatch:
+@@ -65,6 +65,8 @@
+     Feature:
+-      smem: CTA-lifetime shared storage; cluster peers can address it while its owner remains alive
+-      tmem: Explicitly allocated Tensor Core storage separate from SMEM
+-      register: Thread-private registers in the SM register file
+-      asynchronous_execution: Transfers and MMA require primitive-specific completion and visibility guarantees
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+@@ -80,4 +82,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-four-problems-20261019/qsa_prefill
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/sparse_attention
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103
+--- a/schema_wiki/README.md
++++ b/schema_wiki/README.md
+@@ -32,3 +32,3 @@
+ 
+-[本批九项当前索引](../schema_discussion/extract_schema_review_20261121/CURRENT_SCHEMA_INDEX.json)与[实施报告](../schema_discussion/main_integration_20261122/FINAL_REPORT.md)记录修订范围和验证结果；[原交付索引](../schema_discussion/extract_twelve_20261119/DELIVERY_INDEX.json)保留修订前的 33 YAML/12 dispatch 摘要。18 个 root 的目标设备为 NVIDIA B300，Wiki 指向仓内的硬件、CUDA C++、PTX、SASS、B300 微测、同题实现、同类设计与 SM103 分析工具目录。采集表覆盖的 12 题可直接查 Nsight Compute 2025.4.1.0，其余 6 题从平台目录按实际采集版本选取。历史报告中的设备名和性能数据按其原始工况解释。外部比较器、来源同步和性能例外仍以各 dispatch/YAML 为准。
++[本批九项当前索引](../schema_discussion/extract_schema_review_20261121/CURRENT_SCHEMA_INDEX.json)与[实施报告](../schema_discussion/main_integration_20261122/FINAL_REPORT.md)记录修订范围和验证结果；[原交付索引](../schema_discussion/extract_twelve_20261119/DELIVERY_INDEX.json)保留修订前的 33 YAML/12 dispatch 摘要。18 个 root 的目标设备为 NVIDIA B300（SM103），候选均以 CUDA C++ 实现。16 题的同候选回执记录 nvcc 13.1.115，KDA raw prefill 和 paged latent MXFP8/NVFP4 两题只确认使用 nvcc。Wiki 指向硬件、CUDA C++、PTX、SASS、B300 微测及 SM103 分析工具目录。Sota 从 `/KernelSchema/kernel_wiki` 与 `/KernelSchema/schema_wiki` 两库根目录查找案例。采集表覆盖的 12 题可直接查 Nsight Compute 2025.4.1.0，其余 6 题从平台目录按实际采集版本选取。历史报告中的设备名和性能数据按其原始工况解释。外部比较器、来源同步和性能例外仍以各 dispatch/YAML 为准。
+ 
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_bf16/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_bf16/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@484902855fe7be82a74fe7c394503d1d7d222dbb:kernel_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_bf16/candidate/solution.py::Model.forward
+-  Version: 5
++  Version: 6
+   Dispatch:
+@@ -97,12 +97,17 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+-      thread: Single CUDA thread, one lane of a warp; holds its private state in the thread-scope register file (register)
+-      warp: Group of 32 threads executing in lockstep inside one CTA; the issue scope of the warp-level mma.sync and tcgen05 matrix operations and of the warp shuffles used by the fixed implementation
+-      cta: Thread block launched as one kernel grid element and scheduled as a unit on one SM; owns the CTA-scope shared memory (smem) staging Q, K and V and, on the tcgen05 kernel paths, the CTA tensor memory (tmem) allocation
++      thread: One CUDA lane in a warp, with private register storage
++      warp: 32 threads in one CTA execute warp shuffles and collective mma.sync
++      cta: One block on one SM owns smem for Q, K and V and can allocate tmem for tcgen05
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -115,4 +120,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_bf16
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/fmha
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103/2025.4.1.0
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_fp8_per_token_head/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_fp8_per_token_head/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@484902855fe7be82a74fe7c394503d1d7d222dbb:kernel_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_fp8_per_token_head/candidate/solution.py::Model.forward
+-  Version: 6
++  Version: 7
+   Dispatch:
+@@ -125,3 +125,3 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+@@ -131,6 +131,11 @@
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -143,4 +148,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_fp8_per_token_head
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/fmha
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103/2025.4.1.0
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_mxfp8_qkv/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_mxfp8_qkv/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@24d2b3d3ca9d4907c4e7efd9607cf78cfb1a52b2:kernel_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_mxfp8_qkv/candidate/solution.py::Model.forward
+-  Version: 9
++  Version: 10
+   Dispatch:
+@@ -157,12 +157,17 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+-      cta: Thread block launched as one grid element; owns its smem shared memory and its explicitly allocated tmem tensor-memory columns
++      cta: One block in a launch grid owns smem and can allocate tmem columns on tcgen05 paths
+       warp: 32 threads of one CTA, the granularity the fixed source derives as threadIdx.x >> 5
+-      thread: Single CUDA thread, one lane of a warp; register names thread-local design values, not a compiled register count or no-spill guarantee
++      thread: One warp lane owns logical register values whose physical count and spills depend on compilation
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -175,4 +180,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_mxfp8_qkv
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/fmha
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103/2025.4.1.0
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/gemm/dense/bf16_nvfp4_gemm/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/gemm/dense/bf16_nvfp4_gemm/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@484902855fe7be82a74fe7c394503d1d7d222dbb:kernel_wiki/aka-cuda-operators-20261030/operators/gemm/dense/bf16_nvfp4_gemm/candidate/solution.py::Model.forward
+-  Version: 3
++  Version: 4
+   Dispatch:
+@@ -51,13 +51,18 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+-      thread: Single CUDA thread of a CTA on one SM; owns private register storage (register) for operands and accumulators.
+-      warp: 32 threads of one CTA executing in lockstep; issues warp-scope mma.sync tensor-core MMA in the fallback GEMM path.
+-      cta: Thread block on one SM; owns dynamic shared memory (smem) for staged tiles and barriers, and CTA-scope tensor memory (tmem) allocated via tcgen05.alloc for MMA accumulators.
+-      cluster: CTAs co-scheduled on SMs of one GPU processing cluster; size fixed at launch; member smem is also addressable at cluster scope (shared::cluster).
++      thread: One CTA thread can hold operands and accumulators in private register storage
++      warp: 32 threads of one CTA collectively issue mma.sync in the fallback GEMM
++      cta: One block on one SM can stage tiles and barriers in smem and allocate tmem for tcgen05 accumulators
++      cluster: CTAs co-scheduled in one GPC have a launch-time cluster size and can address peer smem
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -70,4 +75,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/gemm/dense/bf16_nvfp4_gemm
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/gemm
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103/2025.4.1.0
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/gemm/grouped/fp8_scaled_grouped_gemm/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/gemm/grouped/fp8_scaled_grouped_gemm/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@24d2b3d3ca9d4907c4e7efd9607cf78cfb1a52b2:kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped/fp8_scaled_grouped_gemm/candidate/solution.py::Model.forward
+-  Version: 7
++  Version: 8
+   Dispatch:
+@@ -53,17 +53,22 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+-      thread: Single execution lane of a kernel; 32 threads form one warp and threads carry scalar and per-element work with thread-local register values (the fixed source runs a 128-thread epilogue with thread == row and a 320-thread wide kernel with a 256-thread epilogue)
+-      warp: Group of 32 threads of one CTA issued together; a warp-specialized kernel assigns distinct standing roles to different warps (the fixed source is warp-specialized and persistent with an 8-warp two-column-group epilogue)
+-      cta: Worker team of one kernel launch; consists of whole warps, occupies a single SM while resident and owns the shared memory and tensor memory allocations it uses (the fixed source launches persistent engines sized by the SM count with per-launch smem stage rings and tmem accumulator slots)
+-      sm: Streaming multiprocessor; on-device processing element that hosts resident CTAs and provides the tensor cores, shared memory and tensor memory they use (the fixed source queries multi_processor_count and passes nSM to its persistent engines)
+-      tcgen05.mma: Tensor-core tile matrix multiply-accumulate engine driven by tcgen05 instructions; operates asynchronously, accumulates into tensor memory and signals completion through tcgen05.commit (the fixed source uses kind f8f6f4 128x128 tiles per K-block pair in root and 128x256 tiles per K-block in wide)
+-      tma: Bulk asynchronous copy engine that moves multidimensional tiles between global and shared memory independently of the issuing thread (the fixed source uses TMA 2D loads to feed its smem stages)
+-      smem: Shared memory; SM-local scratchpad allocated per resident CTA and shared by all its threads, staging the operands consumed by tcgen05.mma (the fixed source stages 64KB pair blocks, a 4x48KB ring and 32KB half tiles in it)
+-      tmem: Tensor memory; SM-local accumulator memory organized in columns that tcgen05.mma writes and CTA threads drain (the fixed source keeps 4x128-column accumulators in pair ping-pong and 2x256-column slots, drained by x16 reads)
++      thread: Each of 32 warp lanes holds its per-element values in private registers
++      warp: 32 threads of one CTA share a role, with eight epilogue warps in the wide kernel
++      cta: A block of whole warps on one SM stages in smem and can allocate tmem accumulators on tcgen05 paths
++      sm: A streaming multiprocessor hosts CTAs and supplies their tensor cores, smem and tmem
++      tcgen05.mma: Tensor Core tiles accumulate asynchronously in tmem with completion tracked by tcgen05.commit
++      tma: Bulk copy engine that asynchronously loads 2D tiles from global memory into smem stages
++      smem: SM-local scratchpad per CTA holds operand tiles for tcgen05.mma
++      tmem: SM-local Tensor Core columns hold four 128-column or two 256-column accumulators for warp reads
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -76,4 +81,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped/fp8_scaled_grouped_gemm
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/gemm
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103/2025.4.1.0
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@484902855fe7be82a74fe7c394503d1d7d222dbb:kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/candidate/solution.py::Model.forward
+-  Version: 6
++  Version: 7
+   Dispatch:
+@@ -65,13 +65,18 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+-      thread: Single execution lane of a warp; owns the register storage of its private values.
+-      warp: 32 threads executing in lockstep inside one CTA; the fixed source organizes the 8 warps of its 256-thread CTA into distinct specialized roles.
+-      cta: Thread block scheduled as a unit on one SM and composed of its warps; owns the smem shared by its threads and the tmem tensor memory that the fixed source allocates per CTA for tensor-core accumulators and scale factors.
+-      cluster: CTAs co-scheduled on SMs of one GPU processing cluster, size fixed at launch, with cluster-scope barriers and peer smem addressing; the fixed source contains an optional 2-CTA variant that its default certified build does not launch.
++      thread: Single execution lane of a warp; owns the register storage of its private values
++      warp: 32 threads share a role within the fixed 256-thread CTA's eight specialized warps
++      cta: One block on one SM owns smem and allocates tmem for accumulators and scale factors
++      cluster: Two CTAs in one GPC can use cluster barriers and peer smem, while default launches are unclustered
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -84,4 +89,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/gemm
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103/2025.4.1.0
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/linear_attention/gdn_conv_mtp_bf16_state_bf16/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/linear_attention/gdn_conv_mtp_bf16_state_bf16/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@484902855fe7be82a74fe7c394503d1d7d222dbb:kernel_wiki/aka-cuda-operators-20261030/operators/linear_attention/gdn_conv_mtp_bf16_state_bf16/candidate/solution.py::Model.forward
+-  Version: 4
++  Version: 5
+   Dispatch:
+@@ -101,3 +101,3 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+@@ -108,6 +108,11 @@
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -120,4 +125,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/linear_attention/gdn_conv_mtp_bf16_state_bf16
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/linear_attention
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103/2025.4.1.0
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/linear_attention/gdn_prefill_bf16_state_bf16/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/linear_attention/gdn_prefill_bf16_state_bf16/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@24d2b3d3ca9d4907c4e7efd9607cf78cfb1a52b2:kernel_wiki/aka-cuda-operators-20261030/operators/linear_attention/gdn_prefill_bf16_state_bf16/candidate/solution.py::Model.forward
+-  Version: 4
++  Version: 5
+   Dispatch:
+@@ -82,13 +82,18 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+-      sm: Streaming multiprocessor hosting resident CTAs and owning the SMEM and register file they share; the fixed source sizes launches in waves of CTAs against the device SM count.
+-      cta: Thread block, a grid-launched group of threads scheduled entirely on one SM whose threads share the block's SMEM allocation and synchronize through block barriers.
+-      warp: 32 consecutive threads of a CTA executing in lockstep, the granularity of the full-mask warp shuffles and per-warp segment work in the fixed source.
+-      thread: Single thread, one scalar lane of a warp executing the SIMT element work of the fixed source kernels.
++      sm: A streaming multiprocessor supplies smem and physical registers to its resident CTAs
++      cta: One block resides on one SM and shares smem and block-wide barriers among its threads
++      warp: 32 consecutive CTA threads perform full-mask shuffles and per-warp segment work
++      thread: One scalar lane of a warp performs per-element SIMT work
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -101,4 +106,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/linear_attention/gdn_prefill_bf16_state_bf16
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/linear_attention
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103/2025.4.1.0
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/linear_attention/kda_raw_prefill_state_bf16/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/linear_attention/kda_raw_prefill_state_bf16/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@484902855fe7be82a74fe7c394503d1d7d222dbb:kernel_wiki/aka-cuda-operators-20261030/operators/linear_attention/kda_raw_prefill_state_bf16/candidate/solution.py::Model.forward
+-  Version: 5
++  Version: 6
+   Dispatch:
+@@ -98,3 +98,3 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+@@ -104,6 +104,11 @@
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc
+     Wiki:
+@@ -116,4 +121,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/linear_attention/kda_raw_prefill_state_bf16
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/linear_attention
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/mla/mla_absorbed_fp8/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/mla/mla_absorbed_fp8/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@484902855fe7be82a74fe7c394503d1d7d222dbb:kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_absorbed_fp8/candidate/solution.py::Model.forward
+-  Version: 6
++  Version: 7
+   Dispatch:
+@@ -128,12 +128,17 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+-      thread: Lowest execution level, a single lane of one warp, holding its private values in the thread-scope storage named register
+-      warp: 32 threads executing in lockstep inside one cta, the level at which the fixed source issues shuffle reductions in the SIMT kernel and warp-synchronous tcgen05.ld/tcgen05.st in the tcgen05 kernel
+-      cta: Thread block co-scheduled as a whole on one SM and composed of whole warps (256-thread attention CTAs and 128-thread combine CTAs in the fixed source), owning the CTA-scope storages named smem (dynamic shared memory, raised per kernel via cudaFuncAttributeMaxDynamicSharedMemorySize) and tmem (tensor memory allocated per CTA through tcgen05.alloc cta_group::1)
++      thread: One warp lane holds its private values in register storage
++      warp: 32 CTA threads reduce with SIMT shuffles or access tmem collectively with tcgen05.ld/st
++      cta: 256-thread attention CTAs can use dynamic smem and group-1 tmem, 128-thread combine uses neither
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -146,4 +151,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_absorbed_fp8
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/mla
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/mla/mla_expanded_fp8/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/mla/mla_expanded_fp8/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@24d2b3d3ca9d4907c4e7efd9607cf78cfb1a52b2:kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_expanded_fp8/candidate/solution.py::Model.forward
+-  Version: 7
++  Version: 8
+   Dispatch:
+@@ -129,13 +129,18 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+       thread: Single instruction-executing lane; 32 threads form one warp inside a CTA.
+-      warp: 32 threads executing in lockstep inside a CTA; the fixed source assigns specialized roles to whole warps and redistributes per-warp register budgets with setmaxnreg.
+-      cta: Thread block scheduled onto one SM; owns the dynamic shared-memory allocation, the mbarrier objects and the tensor-memory (TMEM) allocation that the fixed source uses.
+-      sm: Streaming multiprocessor hosting resident CTAs and providing their shared memory, TMEM and tensor-core execution; the fixed source keeps one resident CTA per SM and sizes its persistent grid by the SM count.
++      warp: 32 CTA threads share a specialized role and participate in register redistribution via setmaxnreg
++      cta: One block on one SM can stage in dynamic smem, use mbarriers and allocate tmem for tcgen05
++      sm: Each SM supplies smem, tmem and Tensor Cores to one persistent CTA in queued mode
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -148,4 +153,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_expanded_fp8
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/mla
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103/2025.4.1.0
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/mla/mla_nvfp4/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/mla/mla_nvfp4/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@484902855fe7be82a74fe7c394503d1d7d222dbb:kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_nvfp4/candidate/solution.py::Model.forward
+-  Version: 4
++  Version: 5
+   Dispatch:
+@@ -143,14 +143,19 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+-      thread: Single hardware thread of a warp owning private register storage; elected single threads issue the TMA copies and the tcgen05 MMA of the main kernel, and per-lane indexing drives row statistics, split merges and vector loads
+-      warp: 32 threads of one CTA executing in lockstep with shuffle reductions; the main kernel fixes per-warp roles (softmax warps 0-3, correction warps 4-7, transform warps 8-13, load warp 14, mma warp 15) and the combine kernel assigns one warp per (query token, head) row
+-      warpgroup: Four consecutive warps (128 threads) of one CTA, the aligned scope of the setmaxnreg register-budget redistribution that raises the softmax warpgroup to 208 registers and lowers correction to 112 and the transform, load and mma warpgroups to 96
+-      cta: Thread block resident on one SM; owns the smem and tmem storage referenced by Storage.location, the main kernel running 512 threads with 189440 bytes of dynamic smem and a 512-column tmem allocation of which 480 columns hold scores, PV accumulators, scales and transformed Q, and the combine kernel running 256 threads without dynamic smem
+-      cluster: Two CTAs co-scheduled as one pair (__cluster_dims__(2,1,1) with spread scheduling preference); the pair shares one cta_group::2 tcgen05 MMA over the jointly allocated TMEM, synchronizes with cluster barriers and addresses peer smem through mapa
++      thread: One warp lane owns private registers and can be elected to issue TMA or tcgen05.mma
++      warp: 32 CTA threads perform shuffle reductions and share a role or handle one split-merge row
++      warpgroup: Four aligned warps of 128 threads total redistribute register budgets with setmaxnreg
++      cta: 512-thread main CTAs use 189440 B smem and 512 tmem columns, 256-thread combine uses no dynamic smem
++      cluster: A two-CTA cluster pairs group-2 MMA and tmem, uses cluster barriers and addresses peer smem via mapa
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -163,4 +168,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_nvfp4
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/mla
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/moe/bf16_fused_moe/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/moe/bf16_fused_moe/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@484902855fe7be82a74fe7c394503d1d7d222dbb:kernel_wiki/aka-cuda-operators-20261030/operators/moe/bf16_fused_moe/candidate/solution.py::Model.forward
+-  Version: 6
++  Version: 7
+   Dispatch:
+@@ -101,14 +101,19 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+       thread: Single CUDA thread running within a CTA on one SM; private on-chip storage is its register set
+-      warp: 32 threads of one CTA executing in lockstep; the granularity of lane elect and ballot operations and of the warp-specialized roles of the fixed source
+-      warpgroup: Four consecutive warps (128 threads) of one CTA cooperating as one unit; the granularity of register reallocation and of grouped epilogue execution
+-      cta: Thread block scheduled on a single SM; CTA-scope on-chip storage is smem (pipeline stages, output staging, mbarriers) and tmem (tensor memory columns holding MMA accumulators), with named barriers synchronizing its threads
+-      cluster: CTAs co-scheduled on SMs of one GPU processing cluster, size fixed at launch; provides cluster-wide synchronization, leader-CTA identification, barrier arrives into peer-CTA smem, and 2-SM cooperative tmem allocation
++      warp: 32 CTA threads share a specialized role and perform lane election and ballot
++      warpgroup: Four consecutive CTA warps (128 threads) redistribute registers and execute grouped epilogues
++      cta: One block on one SM can stage in smem, sync via mbarriers and named barriers, and accumulate in tmem
++      cluster: Co-resident CTAs in one GPC synchronize, signal peer smem barriers and jointly allocate group-2 tmem
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -121,4 +126,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/moe/bf16_fused_moe
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/moe
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/moe/fp8_scaled_fused_moe/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/moe/fp8_scaled_fused_moe/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@484902855fe7be82a74fe7c394503d1d7d222dbb:kernel_wiki/aka-cuda-operators-20261030/operators/moe/fp8_scaled_fused_moe/candidate/solution.py::Model.forward
+-  Version: 4
++  Version: 5
+   Dispatch:
+@@ -119,12 +119,17 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+       thread: Single lane of a warp; owns the private register storage of its thread
+-      warp: 32 lockstep threads of one CTA; scope of lane-elected tensor-core issue and per-warp tensor-memory read retirement
+-      cta: Thread block of whole warps scheduled on one SM; owns its smem with mbarrier slots and its per-CTA tcgen05 tmem, and is the grid launch unit of every kernel
++      warp: 32 CTA threads elect a lane for Tensor Core issue and wait collectively for tmem reads
++      cta: One block of warps on one SM can stage in smem, use mbarriers and allocate tmem on tcgen05 paths
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -137,4 +142,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/moe/fp8_scaled_fused_moe
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/moe
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103/2025.4.1.0
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/moe/nvfp4_fused_moe/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/moe/nvfp4_fused_moe/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@24d2b3d3ca9d4907c4e7efd9607cf78cfb1a52b2:kernel_wiki/aka-cuda-operators-20261030/operators/moe/nvfp4_fused_moe/candidate/solution.py::Model.forward
+-  Version: 6
++  Version: 7
+   Dispatch:
+@@ -146,14 +146,19 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+-      thread: Single instruction lane of a warp holding its own registers; the fixed implementation sizes per-thread payload staging at this level
+-      warp: 32 threads issued together inside one CTA; the fixed implementation splits staging, tensor-core issue and epilogue roles across warps of the same CTA
+-      cta: Thread block of one or more warps that runs on a single SM for its lifetime and owns one shared-memory allocation
+-      sm: Streaming multiprocessor hosting the resident CTAs of a grid together with their shared memory and registers
+-      grid: The CTAs of one kernel launch, distributed over the SMs of the device, with no ordering guaranteed between them
++      thread: One warp lane stages its share of the payload in private registers
++      warp: 32 threads of a CTA share a staging, Tensor Core issue or epilogue role
++      cta: A block of whole warps runs on one SM and owns one shared-memory allocation
++      sm: A streaming multiprocessor hosts resident CTAs and provides their shared memory and registers
++      grid: One kernel launch distributes CTAs across SMs with no guaranteed execution order
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -166,4 +171,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/moe/nvfp4_fused_moe
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/moe
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103/2025.4.1.0
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/sparse_attention/dual_cache_latent_bf16/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/sparse_attention/dual_cache_latent_bf16/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@24d2b3d3ca9d4907c4e7efd9607cf78cfb1a52b2:kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/dual_cache_latent_bf16/candidate/dsv4_kernel.cu::attn_kernel
+-  Version: 6
++  Version: 7
+   Dispatch:
+@@ -91,7 +91,7 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+-      thread: Lane with thread-local register values; 32 threads form one warp; each thread arrives individually on a barrier
++      thread: Each of 32 warp lanes holds private register values and arrives individually at the barrier
+       warp: 32 lockstep threads of one CTA; the scope of warp shuffle exchange and of one warp-issued mma.sync
+-      cta: Thread block owning one dynamic shared-memory smem allocation and CTA-scoped tensor memory tmem; the scope of __syncthreads()
++      cta: One block shares dynamic smem, synchronizes via __syncthreads() and can allocate tmem for tcgen05
+       cluster: CTAs co-scheduled by a launch-time cluster dimension; peer shared memory is addressable inside it
+@@ -100,6 +100,11 @@
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -112,4 +117,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/dual_cache_latent_bf16
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/sparse_attention
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103/2025.4.1.0
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_indexed_latent_fp8/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_indexed_latent_fp8/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@484902855fe7be82a74fe7c394503d1d7d222dbb:kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_indexed_latent_fp8/candidate/solution.py::Model.forward
+-  Version: 6
++  Version: 7
+   Dispatch:
+@@ -89,13 +89,18 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+       thread: Single hardware thread of a warp; owns the private register storage (register) at thread scope.
+-      warp: 32 threads of one CTA executing in lockstep; the task kernels dispatch specialized per-warp roles by warp index and use lane-level gather and elect operations.
+-      cta: Thread block scheduled on one SM, launched with 512 threads (16 warps) by the attention and split kernels and with 256 threads by the merge kernel; owns the dynamic shared memory (smem) sized per kernel variant and allocates 512 columns of tensor memory (tmem) through tcgen05.
+-      cluster: 'CTAs co-scheduled on SMs of one GPU processing cluster, size fixed at launch: 1 CTA for the single-CTA kernels and 2 CTAs for the heads-128 dim-576 kernel, whose pair allocates tmem as one cta_group::2 unit and receives cluster-multicast TMA loads.'
++      warp: 32 CTA threads share an indexed warp role and perform lane gather and election
++      cta: Attention and split CTAs use 512 threads, dynamic smem and 512 tmem columns, merge CTAs 256 threads
++      cluster: Only H128 D576 pairs CTAs in one GPC for group-2 tmem and TMA multicast, other kernels use one CTA
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc 13.1.115
+     Wiki:
+@@ -108,4 +113,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_indexed_latent_fp8
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/sparse_attention
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103
+--- a/schema_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_latent_mxfp8_nvfp4/root.yaml
++++ b/schema_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_latent_mxfp8_nvfp4/root.yaml
+@@ -4,3 +4,3 @@
+   Source: KernelSchema@484902855fe7be82a74fe7c394503d1d7d222dbb:kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_latent_mxfp8_nvfp4/candidate/solution.py::Model.forward
+-  Version: 5
++  Version: 6
+   Dispatch:
+@@ -77,14 +77,19 @@
+     Device: NVIDIA B300
+-    Architecture:
++    Architecture: SM103
+     Execution:
+-      thread: Single CUDA thread, the scalar execution context inside a warp; its private on-chip storage is its register allocation (register)
+-      warp: 32 threads executing in lockstep inside one CTA, the issuing unit of the warp-level mma.sync matrix operations and shuffle reductions used by the fixed source; its storage is the registers of its threads
+-      cta: Thread block scheduled as a unit onto one SM; its on-chip storage is dynamically sized shared memory (smem) plus, on the tcgen05 kernel path of the fixed source, tensor memory (tmem) allocated per CTA
+-      sm: Streaming multiprocessor hosting resident CTAs; its per-SM shared-memory and register budgets bound how many CTAs of a launch reside concurrently
+-      grid: All CTAs of one kernel launch distributed over the SMs of one device; its device-wide storage is global memory (gmem), visible to every CTA and backing cross-CTA communication
++      thread: One scalar warp lane holds its private on-chip values in register storage
++      warp: 32 CTA threads issue collective mma.sync and reduce lane registers with shuffles
++      cta: One block on one SM owns dynamic smem and allocates tmem on the tcgen05 path
++      sm: Shared-memory and register budgets on one SM bound the number of concurrently resident CTAs
++      grid: All CTAs in one launch share device-wide global memory (gmem) for cross-CTA communication
+     Feature:
+-      mechanism: null
++      smem: A cluster peer can access a CTA's shared memory only while the owning CTA is resident
++      tmem: Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA
++      register: Each thread has private registers backed by its SM's register file
++      asynchronous_execution: tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st
++      tma: Tensor-map loads into SMEM signal mbarrier byte counts, and stores to global use bulk groups
++      tcgen05.mma: Supported UMMA shapes accumulate in TMEM using one CTA or a pair of CTAs in the same cluster
+     Stack:
+-      Language:
+-      Toolchain:
++      Language: CUDA C++
++      Toolchain: nvcc
+     Wiki:
+@@ -97,4 +102,4 @@
+       Sota:
+-        Kernel: /KernelSchema/kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_latent_mxfp8_nvfp4
+-        Schema: /KernelSchema/schema_wiki/aka-cuda-operators-20261030/operators/sparse_attention
++        Kernel: /KernelSchema/kernel_wiki
++        Schema: /KernelSchema/schema_wiki
+       Profile: /KernelSchema/gpu_wiki/profile/nsight-compute/nvidia-sm103

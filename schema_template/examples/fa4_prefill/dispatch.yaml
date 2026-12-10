@@ -1,0 +1,123 @@
+designs:
+  root:
+    method: CTA pairs sort requests by KV length and finish one query tile each with separate K/V loaders and direct BF16 output
+    workload: Unsplit compact static launch for B=2..4 with separate rescale evaluation
+  packed_persistent:
+    method: Each CTA pair builds one request map, finds work by binary search and carries the rings across jobs so the next Q can overlap output
+    workload: Unsplit compact stride launch for B=5..16 on 148 SMs with dual K/V loaders and separate rescale
+  split_kv:
+    method: Each static CTA pair loads K/V jointly and writes FP32 partial O and LSE for a separate combine
+    workload: Single request on a rectangular grid, five KV splits and a 32-slot combine
+changes:
+  rectangular_grid:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Decomposition
+        - DESIGN.Work_schedule::MAIN.Schedule
+        - DESIGN.Tile_pipeline::MAIN.Storage.requestmap
+    workload: Static nonflattened launch, including B=1 with ceil(max_q/8)<=SM+floor(SM/2) and no KV split
+    details: Each request gets ceil(total_q/16) CTA pairs. Decode request and query tile from the grid, apply the raster fold and exit invalid tiles before attention. The B*ceil(total_q/16) candidates bypass the compact scan and shared map
+  persistent_request_map:
+    type: local
+    baselines:
+      packed_persistent:
+        - DESIGN.Work_schedule::MAIN.Schedule
+        - DESIGN.Tile_pipeline::MAIN.Storage.requestmap
+    workload: Flattened unsplit stride launch, including eligible batches smaller than the complete node's B=5..16
+    details: B=1 uses the sole request. B=2..4 sorts by descending KV length with a compare network and scans the prefix table. B>4 keeps input order and uses four binary-search steps. Build and sync the table once. Each role decodes work, applies per-request raster and keeps its rings across strides
+  kv_loaders:
+    type: local
+    baselines:
+      root: &dual
+        - DESIGN.Tile_pipeline::MAIN.LOAD_QK
+        - DESIGN.Tile_pipeline::MAIN.LOAD_V
+        - DESIGN.Tile_pipeline::MAIN.Storage.keyring
+        - DESIGN.Tile_pipeline::MAIN.Storage.valuering
+        - DESIGN.Tile_pipeline::MAIN.MMA
+      packed_persistent: *dual
+      split_kv:
+        - DESIGN.Tile_pipeline::ATTENTION.LOAD
+        - DESIGN.Tile_pipeline::ATTENTION.Storage.keyring
+        - DESIGN.Tile_pipeline::ATTENTION.Storage.valuering
+        - DESIGN.Tile_pipeline::ATTENTION.MMA
+    workload: Packed page-64 TMA, including split batches with B>1
+    details: Dual loaders each own a four-slot ready stream. One joint loader issues K0,K1,V0,K2,V1,...,Vlast on four shared acquire/advance tokens. K and V keep separate SMEM arrays. The token order controls slot overwrite, QK/PV consumption and drain, including before split output
+  shared_alpha:
+    type: local
+    baselines:
+      root: &alpha
+        - DESIGN.Tile_pipeline::MAIN.Storage.scoreprobability.view.stats(n)
+        - DESIGN.Tile_pipeline::MAIN.SOFTMAX
+        - DESIGN.Tile_pipeline::MAIN.CORRECTION
+      packed_persistent: *alpha
+    workload: Flattened B=4 and total_q=16384, either static or persistent
+    details: Store one FP32 alpha column in the stats view in place of old/base. Softmax rescales the denominator and correction rescales the numerator with that alpha, saving a second exp2. Narrow the view and coordinate capture before alias reuse. The warp vote still transfers numerator ownership on a skip
+  split_capacity:
+    type: parameter
+    baselines:
+      split_kv:
+        - DESIGN.Math_reshape::ssplit
+        - DESIGN.Work_schedule::COMBINE.Decomposition.Strategy
+        - DESIGN.Work_schedule::ATTENTION.Decomposition.Partition.split
+        - DESIGN.Work_schedule::Flow.Handoff
+        - DESIGN.Tile_pipeline::COMBINE.MAIN
+    workload: Underfilled packed page-64 grid with enough KV blocks and partial-O budget for multiple splits
+    details: Vary ssplit together with KV intervals, FP32 partialo/partiallse allocation and combine traversal. The combine capacity smax=max(32,next_power_of_two(ssplit)) reaches 64. The complete node uses ssplit=5 and smax=32
+  kernel_options:
+    type: local
+    baselines:
+      root: &core
+        - DESIGN.Math_reshape::stream
+        - DESIGN.Math_reshape::online
+        - DESIGN.Work_schedule::MAIN.Schedule
+        - DESIGN.Tile_pipeline::MAIN.MMA
+        - DESIGN.Tile_pipeline::MAIN.SOFTMAX
+        - DESIGN.Tile_pipeline::MAIN.CORRECTION
+        - DESIGN.Tile_pipeline::MAIN.Storage.outputstage
+      packed_persistent: *core
+      split_kv:
+        - DESIGN.Math_reshape::stream
+        - DESIGN.Math_reshape::online
+        - DESIGN.Work_schedule::ATTENTION.Schedule
+        - DESIGN.Tile_pipeline::ATTENTION.MMA
+        - DESIGN.Tile_pipeline::ATTENTION.SOFTMAX
+        - DESIGN.Tile_pipeline::ATTENTION.CORRECTION
+        - DESIGN.Tile_pipeline::ATTENTION.Storage.outputstage
+    workload: Internal compile-time alternatives on SM103 for packed E4M3FN page-64 inputs
+    details:
+      - The three nodes use native exp2, ldred maxima, FP8 offset=tau=4, four KV slots, conditional correction, early O release, coalesced stores and page TMA
+      - The knobs admit polynomial exp2, non-ldred maxima, unconditional correction, other ring depths, offset/tau disabled together, raster 0/1/2 (identity/reverse/interleave), late O release, uncoalesced stores and cp.async page assembly
+      - Numerical switches change approximation and rounding. Ring depth, copy method and output release change completion, publication and overwrite waits
+  schedule_loader_pairs:
+    type: combination
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Schedule
+        - DESIGN.Tile_pipeline::MAIN.LOAD_QK
+        - DESIGN.Tile_pipeline::MAIN.Storage.scoreprobability
+      packed_persistent:
+        - DESIGN.Work_schedule::MAIN.Schedule
+        - DESIGN.Tile_pipeline::MAIN.LOAD_QK
+        - DESIGN.Tile_pipeline::MAIN.Storage.scoreprobability
+      split_kv:
+        - DESIGN.Work_schedule::ATTENTION.Decomposition
+        - DESIGN.Tile_pipeline::ATTENTION.LOAD
+    workload: Packed page-64 host configurations satisfying the schedule and loader gates below
+    details:
+      - A rectangular grid can use joint loading, including split_kv. Single-request persistence can also use joint loading when its wave gate passes and the aligned KV maximum is below 98304
+      - Flattened B=4 with total_q=16384 pairs shared_alpha with either small-batch stride persistence or compact static scheduling according to the wave and dominance gates. For four Q lengths of 4096 on 148 SMs, aligned K=4096 gives persistent and K=131072 gives static
+code_selects:
+  - details: Model.forward passes packed GQA and num_splits=1 directly to _flash_attn_fwd. It slices the page table to ceil(max_kv/64) and supplies that width times 64 as K. The public varlen fastpath is bypassed
+  - details:
+      - Let C=B*ceil(total_q/16), slots=max(1,floor(SM/2)) and W=ceil(K/128). With shipped defaults, split_capacity returns one if C>=slots or W<16. Otherwise ssplit=max(1,min(floor(slots/C),floor(W/2),max(1,floor(24000000/(total_q*16*256*4))),64))
+      - Only ssplit>1 allocates FP32 partial O/LSE and enables the split kernel plus combine. K estimates width from the block table, so the two-block minimum per split does not guarantee work for every actual request
+  - details:
+      - By default, flatten B=2..16 or B=1 if ceil(max_q/8)>SM+floor(SM/2). Unsplit B>4 and eligible B=1 use persistent_request_map. Other B=1 uses rectangular_grid. On 148 SMs B=1,total_q=1024,K=131072 is rectangular, unsplit and dual
+      - For unsplit flattened B=2..4 the default needs at least four waves and one of D_bound<=0.3, 8*(B*K-total_q)<=K, or D_tight<=0.60 with K<=8*max_q. Otherwise use compact static. The internal LE4 force switch bypasses these thresholds
+      - Only persistent B>4 uses the default four-step binary search. The device sorts when request_count<=4 regardless of host flatten_lpt
+  - details: On the packed page-64 TMA path, use dual kv_loaders for B>1 or K>=98304 and joint otherwise. Default shared_alpha requires flatten_lpt, which requires flattened B=4 and total_q=16384
+coverage:
+  - details: The v43 package carries the v37 implementation. Its packed GQA page-64 adapter excludes unpacked GQA and other page sizes. The later v53 was not shipped. B>16 is outside the public domain
+  - details: CLC (persist_mode=4) is an unexpanded scheduler. A dedicated warp cancels pending clusters and reserves the next tile early, changing work acquisition and exit. The CLC gate defaults off because heavy work can strand a reserved light tile. Mode 4 gates B=2..4 and 4a admits larger flattened batches
+  - details: Empty splits write only -inf LSE. COMBINE may prefetch unwritten partialo but adds only positive-weight contributions. Native fast exp2, log and division have no independent error bound in these designs

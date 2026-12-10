@@ -1,0 +1,12 @@
+operation	rule	condition	outcome	implementation
+CollectiveEpilogue	真 / 假的类型	FuseQuantization	FusionOperation / epilogue::fusion::LinearCombination<ElementC,ElementAccumulator>	92_blackwell_moe_gemm_fp4_grouped / 92_blackwell_moe_gemm_fp4_regular
+CollectiveEpilogue	真 / 假的类型	IsDefaultEpilogue<Gemm::GemmKernel::CollectiveEpilogue>::value || force_legacy_epilogue	HostCollectiveDefaultEpilogue<Gemm> / HostCollectiveEpilogue<Gemm>	gemm_testbed_3x
+CollectiveEpilogue	真 / 假的类型	UseCustomEVT	CustomEVT / DefaultOperation	49_collective_builder / 71_blackwell_gemm_with_collective_builder
+CollectiveEpilogue	真 / 假的类型	decltype(has_c){}	half_t / void	sm90_gemm_f16_f16_f16_tensor_op_f32_cluster_warpspecialized_cooperative_aux_store
+EpilogueSchedule	真 / 假的类型	\ IsSM10x	EpilogueScheduleSM10x / \ std::conditional_t<IsSM120,EpilogueScheduleSM120,EpilogueScheduleSM90>	moe_gemm_tma_ws_launcher
+EpilogueSchedule	真 / 假的类型	std::is_same_v<KernelSchedule,gemm::KernelPtrArrayTmaWarpSpecializedPingpong>	epilogue::PtrArrayTmaWarpSpecializedPingpong / epilogue::PtrArrayTmaWarpSpecializedCooperative	moe_gemm_tma_ws_mixed_input_launcher
+EpilogueScheduleSM10x	真 / 假的类型	\ IsTmaSM10xEpilogue	\ std::conditional_t<Is2SM,epilogue::PtrArrayTmaWarpSpecialized2Sm,\ epilogue::PtrArrayTmaWarpSpecialized1Sm> / \ std::conditional_t<Is2SM,epilogue::PtrArrayNoSmemWarpSpecialized2Sm,\ epilogue::PtrArrayNoSmemWarpSpecialized1Sm>	moe_gemm_tma_ws_launcher
+EpilogueScheduleSM10xFinalize	真 / 假的类型	\ !IsFinalizeFusion && IsSM10x	\ std::conditional_t<Is2SM,epilogue::PtrArrayTmaWarpSpecialized2Sm,\ epilogue::PtrArrayTmaWarpSpecialized1Sm> / \ EpilogueSchedule	moe_gemm_tma_ws_launcher
+epilogue::TmaWarpSpecialized2Sm @ 95_blackwell_gemm_green_context · EpilogueScheduleType	真 / 假的类型	size<0>(CTAShape{})== Int<64>{}	epilogue::TmaWarpSpecialized / epilogue::TmaWarpSpecializedCooperative	fpA_intB_gemm_template_sm90
+sm100_builder · EpilogueSchedule	真 / 假的类型	is_2sm()	TmaWarpSpecialized2Sm / TmaWarpSpecialized1Sm	sm100_builder
+void @ moe_gemm_template_dispatch_tma_ws · EpilogueSchedule	真 / 假的类型	MmaSM == 1	epilogue::PtrArrayTmaWarpSpecialized1Sm / epilogue::PtrArrayTmaWarpSpecialized2Sm	group_gemm_fp8_groupwise_sm100 [!defined(FLASHINFER_GROUP_GEMM_MXFP4〕_GROUPWISE_SM100_CUH_)]

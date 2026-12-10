@@ -1,0 +1,139 @@
+designs:
+  root:
+    method: Persistent single CTAs pack f32 scales to UE8M0 and run swap-AB block-scaled UMMA over masked groups and paired weight tiles
+    workload: Valid contiguous inputs at any declared group size, with every masked_m[e] divisible by 16, including all-empty masks. expected_m is advisory
+changes:
+  wide_geometry:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::MAIN.Storage.a_ring
+        - DESIGN.Tile_pipeline::MAIN.Storage.sfa_ring
+        - DESIGN.Work_schedule::MAIN.Decomposition
+    workload: Device wide gate wins on actual masked counts
+    details: BM224/STG3 requires 69632 bytes per stage and fits the narrow launch allocation. Two activation scale groups, a 4096-byte SFA slot, one extra UTCCP and four extra TMEM columns place j0/j1/SFW/SFA at 0/224/448/456 of 464 used. Wide A/SFA maps use 224 rows, TX_SFA=3584. Group factor is 8 on 148 SMs.
+  decode_geometry:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::MAIN.Storage.a_ring
+        - DESIGN.Work_schedule::MAIN.Decomposition
+    workload: Host expected_m between 0 and 16 inclusive and capacity M<=128
+    details: BM16/STG5 uses a 2048-byte A slot, 40960 bytes/stage and 214016 bytes aligned dynamic shared memory. Keep 128-row SFA storage, fill 16 A rows via map_a16. The same weight tile may be read by eight M blocks.
+  geometry_routes:
+    type: combination
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Decomposition
+        - DESIGN.Tile_pipeline::MAIN.Storage.a_ring
+    workload: Default one-CTA routing with decode enabled and no 2-SM override
+    details: The host exits after a decode launch. Otherwise one wrapper reserves narrow's allocation and selects exactly one of narrow and wide on every warp. All warps inspect the same masks, so no barrier or ring state crosses between bodies.
+  stage_shape:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::MAIN.Storage.b_ring
+        - DESIGN.Tile_pipeline::MAIN.Storage.acc_tmem
+    workload: Experimental non-routing builds
+    details: BK256 uses eight K32 MMAs, SF_SUB=2, STAGES=3, DUALN=0 and depth-two accumulators for one weight tile. BK128 without DUALN uses six stages. N_B=3 uses three n-tiles, 384 weight rows, three accumulator groups and depth three, excluding DESCROLL.
+  group_factor:
+    type: parameter
+    baselines:
+      root: DESIGN.Work_schedule::MAIN.Mapping
+    workload: Alternative group ordering or count access in the persistent scheduler
+    details: Minimize cand*BM+ceil(SMs/cand)*BN over 8,16 unless GG forces a value. On 148 SMs choose 16/8 at BM128/224. BMSHIFT only works for powers of two and DROUTE disables it. MMC stages masked counts in 256 extra shared bytes.
+  tail_split:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Mapping
+        - DESIGN.Tile_pipeline::MAIN.EPILOGUE
+    workload: Build without STAIL
+    details: Enumerate whole pairs only, with jlo=0 and njl=2. Drop half tiles and alternating cd_half, keeping one accumulator release per item. STAIL requires s_mblocks from entry_scan and excludes FASTEXIT and J0LA.
+  activation_box:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::MAIN.LOAD
+        - DESIGN.Tile_pipeline::MAIN.Storage.a_ring
+    workload: Alternative A/SFA tensor-map ladders
+    details:
+      - EBOX=1 adds 16-row increments through 128, 2 uses a switch and 3 narrows SFA only. Transfer eff_a*BK A bytes and eff_a*16*SF_SUB scale bytes with exact boxes. Rows eff..align16(eff)-1 can be computed and stored within capacity. Rows beyond eff_a are unused even when a larger box fetched them.
+      - Baseline ABOX uses 16/32/64-row subboxes below the full tile (wide also uses 128). Exact EBOX heights are 16,32,48,64,80,96,112,128. Disabled ladders use a full box.
+  scale_delivery:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::MAIN.LOAD
+        - DESIGN.Tile_pipeline::MAIN.PACK
+    workload: LDGSF=1 with BK128
+    details: Replace scale TMA and sf_landed wait with two-generation register LDG lookahead in PACK. Zero-fill OOB, pack at the same q*128 offset for UTCCP and retain full/slot-release. BK256 is excluded.
+  pack_arrivals:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::MAIN.PACK
+        - DESIGN.Tile_pipeline::MAIN.MMA
+    workload: PKELECT build
+    details: After each lane fences, syncwarp then elect one arrival per pack warp. Initialize full to three (two elected arrivals plus expect_tx) instead of 65. Both sides must change together.
+  drain_order:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::MAIN.EPILOGUE
+        - DESIGN.Tile_pipeline::MAIN.Storage.acc_tmem
+    workload: Nondefault accumulator drain builds
+    details:
+      - J0LB drains j1 first, alternates j0 at 0/268, releases via tj1_empty and two tj0_empty (128 arrivals). It needs DUALN, N_B=2, BMV=128 and no DROUTE. J0LA holds slots for next-pair lookahead. EDR captures the entire j tile into registers and releases early.
+      - TJEB/LDBATCH batch 8/4 loads per wait. EDR, J0LA and LDBATCH exclude each other. J0LB excludes these three. EXPER, EDR, LDBATCH, TMA_STORE or J0LA automatically disable TJEB.
+  output_proxy:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::MAIN.EPILOGUE
+        - DESIGN.Tile_pipeline::MAIN.Storage.cd_stage
+    workload: TMA_STORE or the EDR-only DCS control
+    details: TMA_STORE rotates two 4 KiB slots, fences and commits two 64x16 boxes, waiting on prior reads. This disables DINTER and TJEB. EDR has its own higher-priority store, bypassing TMA_STORE. J0LB and TMA_STORE can coexist in a compatible nonrouting build. Only EDR implements DCS stream stores.
+  merge_weights:
+    type: local
+    baselines:
+      root: DESIGN.Tile_pipeline::MAIN.LOAD
+    workload: DUALN, N_B=2, BK128, no LDGSF or LEVICT and a full pair at jlo=0
+    details: BMERGE replaces two weight and two SFB requests with a 256-row B box and a 4x256 SFB box. Six requests become four, retaining bytes, layout and expect_tx. STAIL halves use separate loads.
+  multicast:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Mapping
+        - DESIGN.Tile_pipeline::MAIN.LOAD
+    workload: MCAST with STAIL, DUALN and N_B=2, excluding BK256, BMERGE, LDGSF and J0LA
+    details:
+      - Pair adjacent M blocks in 74 two-CTA clusters. Rank r multicasts weight tile j=r after peer pempty confirms release. Modes 5/7 use hardware multicast commits. A failed cluster launch drops pair_mode and launches normally. Mode 3 lacks the relay and requires explicit deadlock opt-in.
+      - DROUTE independently excludes MCAST, EBOX, EDR, LDBATCH, DRAIN2, BK256, BMERGE, J0LA and LDGSF. MCAST alone permits EBOX/EDR/LDBATCH in suitable nonrouting BM128 builds.
+      - The E101b source comparison reports software relay 265.30 to 523.28 us, then multicast 523.28 to 506.88 us. The full variant was rejected.
+  cache_hints:
+    type: parameter
+    baselines:
+      root: DESIGN.Tile_pipeline::MAIN.LOAD
+    workload: Compile-time B cache policy, promotion and prefetch distance
+    details: TCP uses evict_last. LEVICT=1 selects evict_first only for single-M-block experts, 2 always. PROMO=1/2 changes B/all operand maps from 256- to 128-byte promotion. BPF=n prefetches n K stages ahead. Source experiments rejected BPF (+33..50%) and left LEVICT unresolved.
+  launch_and_exit:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::Flow.Launch
+        - DESIGN.Tile_pipeline::MAIN.EPILOGUE
+        - DESIGN.Tile_pipeline::MAIN.MMA
+    workload: Experimental launch, barrier layout and exit controls
+    details: PDL requests programmatic serialization and waits only in EPILOGUE, assuming the predecessor only writes d. FASTEXIT reduces redundant per-warp mask reads with any_sync before branching. It excludes STAIL. EPAD aligns notifications to 128 bytes, EWSLEEP adds a suspend hint, NKBH hoists the K count.
+code_selects:
+  - details:
+      - On host, 0<=expected_m<=16 and M<=128 selects decode even for all-empty masks. Otherwise a selected 2-SM kernel bypasses device routing.
+      - In the remaining 1-CTA wrapper each warp computes b1=sum ceil(masked_m/128), b2=sum ceil(masked_m/224) and p=ceil(num_n_blocks/2). Select wide iff b2>0, b1*p>SMs and 5*b1>=7*b2. All-empty masks reaching this wrapper select narrow.
+      - When first resolving FMGGM_KERNEL, 2sm with N%256=0 and an even SM count selects the cluster if compiled. The choice persists across calls. Both pointer caches skip host work only. The device rereads masks on every launch.
+coverage:
+  - details:
+      - Fixed case 0 uses decode, 4/7/9 wide and 1/2/3/5/6/8 narrow. Per-shape kernel counts were [1,1,1,1,1]. Cases 0/2/4/8 include unaligned counts. Their 16-row stores can overwrite inactive rows. The fixed numerical checks compare only active prefixes.
+      - The default build (FORCE1CTA=BK256=0) includes the 2-SM kernel with a 2-CTA cluster, group-2 UMMA, split activation rows and seven stages. Without the override it uses one CTA. The source reports slower cluster barriers and TMA on L20D.
+      - Timing samples leave full-domain correctness of hints and diagnostic EXPER ablations unverified.
+      - N-pair enumeration assumes N%256=0. STAIL's one-pass scan covers at most 256 groups (declared maximum 64). SF_PF has no consumer. Exponent-only f32 packing is lossless for the generated power-of-two scale domain.

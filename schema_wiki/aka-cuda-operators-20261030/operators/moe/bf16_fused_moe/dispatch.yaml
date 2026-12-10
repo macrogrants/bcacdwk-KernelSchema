@@ -1,0 +1,42 @@
+designs:
+  root:
+    method: A persistent two-CTA cluster routes tokens, schedules both BF16 GEMMs and combines expert outputs by slot in the same launch
+    workload: Single rank, H=2048, I=768, E=128, capacity 1920, block_m=128 and identity activation controls
+changes:
+  token_tile:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::DISPATCH.Decomposition
+        - DESIGN.Work_schedule::GEMM.Schedule
+        - DESIGN.Tile_pipeline::GEMM.Storage.accum
+        - DESIGN.Tile_pipeline::GEMM.Storage.epi_stage
+    workload: Other per-expert token populations in the declared Contract
+    details:
+      - Let x=T*K/E, covered=x+sqrt(x). Choose 16 for x<=10 or 32 for 10<x<=24. Otherwise take the smallest b in (64,128,192,240) with ceil(covered/240)*b>=covered. The low-expert exception (<14 local experts) cannot trigger.
+      - Store rows for b<=16, <=64, <=192 and 240 are 8,16,32,40. Round valid UMMA N up to 16. TMEM columns round 2*b up to a power of two. Select stages=floor((capacity-fixed)/per_stage), at least two. ring_blocks=ring_tokens/b sets slot index, reuse lap and dispatch counts.
+      - On this domain b=240 is reachable for covered in (192,240] or (384,480]. T=6400,E=128 gives x=400,covered=420 and c=7680. Samples cover 16,32,64,128,192 only.
+      - Fixed cases 0/1 used block 16, 7 used 32 with empty routes, 8/2 used 64, 3/4/6 used 128 and 9/5 used 192. No frozen case instantiates block 240.
+  geometry:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::GEMM.Decomposition
+        - DESIGN.Tile_pipeline::DISPATCH.Storage.pull_stage
+        - DESIGN.Work_schedule::COMBINE.Decomposition
+    workload: Other legal H/I/E or heap capacities
+    details:
+      - Besides (2048,768,128), use (4096,768,128),(4096,1536,128),(7168,256,256). Set c=1920*ceil(T/1920), up to 9600. The heap offsets and ring capacities follow c, block_m and geometry. c=7680 has no embedded specialization.
+      - FC1/FC2 use 2*I/256 and H/256 N clusters and H/64 and I/64 K blocks. FC2 ready mask uses 2*I/128 bits, at most 64. Halve 2*H pull bytes until <=4096. H=7168 uses four 3584-byte pulls and two combine chunks instead of one.
+  activation_constants:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::GEMM
+        - DESIGN.Tile_pipeline::GEMM
+    workload: Optional clamp in [1,16], alpha in [0.5,2] or beta in [0,1]
+    details: Encode IEEE bit patterns as template arguments. Finite clamp bounds gate/up in BF16 after rounding L and operands. Alpha scales sigmoid input and beta offsets up. Config 6 on fixed case 2 used (7,1.702,1). Its exactly representable clamp does not test FP32/BF16 boundary differences.
+code_selects:
+  - details: Reject non-major-10 devices. Derive token_tile and geometry, normalize absent clamp to +infinity, look up 22 template arguments among nine embedded specializations, else JIT the same kernel through the resolver. Launch one 512-thread kernel with grid=SMs-2 and cluster=2.
+coverage:
+  - details: Multiple ranks, shared experts, situ, fast math and cumulative stats are outside the bound Contract. The ten fixed workloads cover a subset of template instances. The BF16 clamp can differ for nonrepresentable L and lacks a measured error bound there.

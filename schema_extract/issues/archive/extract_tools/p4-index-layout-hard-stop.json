@@ -1,0 +1,22 @@
+{
+  "id": "p4-index-layout-hard-stop",
+  "category": "extract_tools",
+  "problem": "P4 的 dispatch 表格逐项符合结构化 plan 时，仅在表格与“覆盖缺口”标题之间插入解释段落，也会触发笼统的树/父节点/选择依据不一致错误并立即停止，模型缺少可定位的格式修复反馈。",
+  "evidence": [
+    "b5c8e87:schema_extract/tools/artifacts.py::index_prefix 将表格后紧邻的“## 覆盖缺口”标题作为同一字节前缀；validate_index 用 startswith 核对并对所有差异返回同一句 canonical approved plan table 错误。该代码在 2.2.2 试用中未改变。",
+    "b5c8e87:schema_extract/tools/runner.py::_receive 将 validate_index 的 ExtractError 交给 _reject，直接记录 invalid_receipt；仅 ReceiptFormatError 进入有限 receipt_repair。",
+    "2026-11-03，2.2.2 试用的 fp8_scaled_grouped_gemm 和 dual_cache_latent_bf16 两项 P4 worker 在补齐空 summary 后均被此门禁拒绝。已逐字符核对两份表格，节点、直接父、workload、difference、selection 与各自 plan 完全相同，首差异都是表后解释段落先于覆盖缺口标题。",
+    "对两份原稿的隔离副本只把覆盖缺口标题移到表格后，保留所有说明和缺口，再调用原 validate_index 均通过；没有修改原调用 workspace、checkpoint、回执或固定执行器。",
+    "本轮证据和隔离候选位于 .schema_extract/trials/six-families/checks/check-7-4.json 与 diagnostics/p4-index-layout/。",
+    "2.2.3:schema_extract/tools/tests/test_proposals.py 的 P4 回执测试覆盖标题错位的有限修复分类、修正后放行，以及计划值、父关系、空覆盖正文与额外 YAML 链接继续拒绝；python3 -B -m unittest discover -s schema_extract/tools/tests 共 21 项通过。",
+    "2.2.6：validate_index 独立核对 canonical plan 表格与真实覆盖段，允许表后解释段落及覆盖标题周围空行；注释/代码围栏中的伪标题不算覆盖，空覆盖、重复覆盖标题、错父关系及额外 YAML 链接仍拒绝。IndexLayoutError 及 receipts 中的特殊格式修复分支已移除。",
+    "2.2.6：最终 47 项提取回归通过；原 GEMM attempt f55b6b3f-a050-49df-bcc1-99266eeb747a 与 sparse attempt e864e50f-f49e-4caf-af6a-80d43e50d02a 的完整匹配 plan、表后带说明的失败稿在当前门禁下只读重放通过，前后哈希一致。"
+  ],
+  "proposal": "将稳定计划内容与说明段排版解耦：按同一 plan 的确定性表格核对节点、父关系、workload、差异和选择依据，再独立核对唯一且非空的覆盖段及链接。允许表后说明与标题周围空行，不为纯段落位置增加错误类型、模型修复调用或新的 Markdown 框架。",
+  "necessity": "同一纯布局问题已经中断两项独立提取，并因等待消耗阶段墙钟；明确诊断可减少重复推理和无效续跑，无需放宽任何来源或设计语义要求。",
+  "decision": {
+    "outcome": "resolved",
+    "version": "2.2.6",
+    "reason": "2.2.3 的布局异常和有限修复曾解决即时停止；2.2.6 复核后取消了该排版义务，删除 IndexLayoutError 及专用回执分支，直接接受内容正确的说明段布局。计划表、父关系、实际覆盖和链接门禁保持有效。最终 47 项提取回归及两份真实失败稿的只读重放通过，原文件哈希未变。"
+  }
+}

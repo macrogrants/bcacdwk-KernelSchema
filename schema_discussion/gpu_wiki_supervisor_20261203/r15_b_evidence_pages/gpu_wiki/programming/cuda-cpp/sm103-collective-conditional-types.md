@@ -1,0 +1,69 @@
+# SM103 collective · 复合类型与条件选择
+
+先确定实例化哪个特化。或条件列出允许的组合；且条件须同时成立。编译失败时，可先检查选择到哪一支，再逐项核数据类型和布局。
+
+<a id="pred-189b75e1f1f3aa7"></a> `sm103_blockscaled_umma_builder`。编译期类型判定 `is_sm103_block_scale_input` 必须对 `ElementA` 成立。 [原特化第 374 行](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/builders/sm103_blockscaled_umma_builder.inl#L374)
+
+<a id="pred-9aa84e7f3bf9b1a"></a> `sm103_blockscaled_umma_builder`。编译期类型判定 `is_sm103_block_scale_input` 必须对 `ElementA` 成立。 [原特化第 374 行](https://github.com/Tencent/hpc-ops/blob/383b07ad43201a2f691e07b0fbc723a4ef63ff34/3rd/cutlass/include/cutlass/gemm/collective/builders/sm103_blockscaled_umma_builder.inl#L374)
+
+<a id="pred-9088009524d3e2a"></a> `sm103_blockscaled_umma_builder`。编译期类型判定 `is_sm103_block_scale_input` 必须对 `ElementA` 成立。 [原特化第 374 行](https://github.com/NVIDIA/cutlass/blob/147f5673d0c1c3dcf66f78d677fd647e4a020219/include/cutlass/gemm/collective/builders/sm103_blockscaled_umma_builder.inl#L374)
+
+<a id="pred-d51af42e224272b"></a> `sm103_blockscaled_umma_builder`。编译期类型判定 `is_sm103_block_scale_input` 必须对 `ElementA` 成立。 [原特化第 371 行](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/include/cutlass/gemm/collective/builders/sm103_blockscaled_umma_builder.inl#L371)
+
+<a id="pred-90af62dfaa3ae75"></a> `sm103_blockscaled_umma_builder`。编译期类型判定 `is_sm103_block_scale_input` 必须对 `ElementA` 成立。 [原特化第 374 行](https://github.com/NVIDIA/cutlass/blob/7127592069c2fe01b041e174ba4345ef9b279671/include/cutlass/gemm/collective/builders/sm103_blockscaled_umma_builder.inl#L374)
+
+<a id="pred-9c24ebea1ff74f4"></a> `sm103_blockscaled_umma_builder`。编译期类型判定 `is_sm103_block_scale_input` 必须对 `ElementB` 成立。 [原特化第 375 行](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/builders/sm103_blockscaled_umma_builder.inl#L375)
+
+<a id="pred-a98f7350358ecfe"></a> `sm103_blockscaled_umma_builder`。编译期类型判定 `is_sm103_block_scale_input` 必须对 `ElementB` 成立。 [原特化第 375 行](https://github.com/Tencent/hpc-ops/blob/383b07ad43201a2f691e07b0fbc723a4ef63ff34/3rd/cutlass/include/cutlass/gemm/collective/builders/sm103_blockscaled_umma_builder.inl#L375)
+
+<a id="pred-b83f1ea3fe149dd"></a> `sm103_blockscaled_umma_builder`。编译期类型判定 `is_sm103_block_scale_input` 必须对 `ElementB` 成立。 [原特化第 375 行](https://github.com/NVIDIA/cutlass/blob/147f5673d0c1c3dcf66f78d677fd647e4a020219/include/cutlass/gemm/collective/builders/sm103_blockscaled_umma_builder.inl#L375)
+
+<a id="pred-a5fd1f27dcecde4"></a> `sm103_blockscaled_umma_builder`。编译期类型判定 `is_sm103_block_scale_input` 必须对 `ElementB` 成立。 [原特化第 372 行](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/include/cutlass/gemm/collective/builders/sm103_blockscaled_umma_builder.inl#L372)
+
+<a id="pred-fcacd2dbc2c35b1"></a> `sm103_blockscaled_umma_builder`。编译期类型判定 `is_sm103_block_scale_input` 必须对 `ElementB` 成立。 [原特化第 375 行](https://github.com/NVIDIA/cutlass/blob/7127592069c2fe01b041e174ba4345ef9b279671/include/cutlass/gemm/collective/builders/sm103_blockscaled_umma_builder.inl#L375)
+
+<a id="pred-ba6cfde3b45a132"></a> `sm103_blockscaled_umma_builder`。（编译期类型判定 `is_k_major_A` 必须对 `GmemLayoutATag` 成立）且（编译期类型判定 `is_k_major_B` 必须对 `GmemLayoutBTag` 成立）。 [原特化第 372 行](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/builders/sm103_blockscaled_umma_builder.inl#L372)
+
+<a id="pred-0be69ad5def23a8"></a> `sm103_blockscaled_umma_builder`。（编译期类型判定 `is_k_major_A` 必须对 `GmemLayoutATag` 成立）且（编译期类型判定 `is_k_major_B` 必须对 `GmemLayoutBTag` 成立）。 [原特化第 372 行](https://github.com/Tencent/hpc-ops/blob/383b07ad43201a2f691e07b0fbc723a4ef63ff34/3rd/cutlass/include/cutlass/gemm/collective/builders/sm103_blockscaled_umma_builder.inl#L372)
+
+<a id="pred-e6f3e0ae0a9617d"></a> `sm103_blockscaled_umma_builder`。（编译期类型判定 `is_k_major_A` 必须对 `GmemLayoutATag` 成立）且（编译期类型判定 `is_k_major_B` 必须对 `GmemLayoutBTag` 成立）。 [原特化第 372 行](https://github.com/NVIDIA/cutlass/blob/147f5673d0c1c3dcf66f78d677fd647e4a020219/include/cutlass/gemm/collective/builders/sm103_blockscaled_umma_builder.inl#L372)
+
+<a id="pred-22ab4aaa02cb3bd"></a> `sm103_blockscaled_umma_builder`。（编译期类型判定 `is_k_major_A` 必须对 `GmemLayoutATag` 成立）且（编译期类型判定 `is_k_major_B` 必须对 `GmemLayoutBTag` 成立）。 [原特化第 369 行](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/include/cutlass/gemm/collective/builders/sm103_blockscaled_umma_builder.inl#L369)
+
+<a id="pred-c4cb9d9742109c0"></a> `sm103_blockscaled_umma_builder`。（编译期类型判定 `is_k_major_A` 必须对 `GmemLayoutATag` 成立）且（编译期类型判定 `is_k_major_B` 必须对 `GmemLayoutBTag` 成立）。 [原特化第 372 行](https://github.com/NVIDIA/cutlass/blob/7127592069c2fe01b041e174ba4345ef9b279671/include/cutlass/gemm/collective/builders/sm103_blockscaled_umma_builder.inl#L372)
+
+<a id="pred-3cdcca1bf914d23"></a> `sm103_blockscaled_mma_array_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyA`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 262 行](https://github.com/Tencent/hpc-ops/blob/383b07ad43201a2f691e07b0fbc723a4ef63ff34/3rd/cutlass/include/cutlass/gemm/collective/sm103_blockscaled_mma_array_warpspecialized.hpp#L262)
+
+<a id="pred-b9c0e87a0e4bbb8"></a> `sm103_blockscaled_mma_array_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyA`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 262 行](https://github.com/NVIDIA/cutlass/blob/147f5673d0c1c3dcf66f78d677fd647e4a020219/include/cutlass/gemm/collective/sm103_blockscaled_mma_array_warpspecialized.hpp#L262)
+
+<a id="pred-5a55a1df26647e5"></a> `sm103_blockscaled_mma_array_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyA`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 265 行](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm103_blockscaled_mma_array_warpspecialized.hpp#L265)
+
+<a id="pred-4704a1e6b0ff8e5"></a> `sm103_blockscaled_mma_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyA`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 260 行](https://github.com/Tencent/hpc-ops/blob/383b07ad43201a2f691e07b0fbc723a4ef63ff34/3rd/cutlass/include/cutlass/gemm/collective/sm103_blockscaled_mma_warpspecialized.hpp#L260)
+
+<a id="pred-6d32d80a5bbc90e"></a> `sm103_blockscaled_mma_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyA`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 260 行](https://github.com/NVIDIA/cutlass/blob/147f5673d0c1c3dcf66f78d677fd647e4a020219/include/cutlass/gemm/collective/sm103_blockscaled_mma_warpspecialized.hpp#L260)
+
+<a id="pred-955a8fa3d8196b0"></a> `sm103_blockscaled_mma_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyA`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 263 行](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm103_blockscaled_mma_warpspecialized.hpp#L263)
+
+<a id="pred-a369e093c5ff26e"></a> `sm103_blockscaled_mma_array_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyA`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 262 行](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/include/cutlass/gemm/collective/sm103_blockscaled_mma_array_warpspecialized.hpp#L262)
+
+<a id="pred-ab95e2c44cb8800"></a> `sm103_blockscaled_mma_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyA`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyA`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 260 行](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/include/cutlass/gemm/collective/sm103_blockscaled_mma_warpspecialized.hpp#L260)
+
+<a id="pred-afd33aad5aabaed"></a> `sm103_blockscaled_mma_array_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyB`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 268 行](https://github.com/Tencent/hpc-ops/blob/383b07ad43201a2f691e07b0fbc723a4ef63ff34/3rd/cutlass/include/cutlass/gemm/collective/sm103_blockscaled_mma_array_warpspecialized.hpp#L268)
+
+<a id="pred-9054b224ea189bc"></a> `sm103_blockscaled_mma_array_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyB`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 268 行](https://github.com/NVIDIA/cutlass/blob/147f5673d0c1c3dcf66f78d677fd647e4a020219/include/cutlass/gemm/collective/sm103_blockscaled_mma_array_warpspecialized.hpp#L268)
+
+<a id="pred-79595513ed0096c"></a> `sm103_blockscaled_mma_array_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyB`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 271 行](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm103_blockscaled_mma_array_warpspecialized.hpp#L271)
+
+<a id="pred-7d4752ea2655c46"></a> `sm103_blockscaled_mma_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyB`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 266 行](https://github.com/Tencent/hpc-ops/blob/383b07ad43201a2f691e07b0fbc723a4ef63ff34/3rd/cutlass/include/cutlass/gemm/collective/sm103_blockscaled_mma_warpspecialized.hpp#L266)
+
+<a id="pred-30d25c0329b1b6d"></a> `sm103_blockscaled_mma_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyB`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 266 行](https://github.com/NVIDIA/cutlass/blob/147f5673d0c1c3dcf66f78d677fd647e4a020219/include/cutlass/gemm/collective/sm103_blockscaled_mma_warpspecialized.hpp#L266)
+
+<a id="pred-38f1d2bdd403649"></a> `sm103_blockscaled_mma_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyB`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 269 行](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm103_blockscaled_mma_warpspecialized.hpp#L269)
+
+<a id="pred-53d1cee21276e78"></a> `sm103_blockscaled_mma_array_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyB`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 268 行](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/include/cutlass/gemm/collective/sm103_blockscaled_mma_array_warpspecialized.hpp#L268)
+
+<a id="pred-e6bdf831793d56c"></a> `sm103_blockscaled_mma_warpspecialized`。（（`size(AtomThrShapeMNK{})` 取值等于 `1`）且（（`GmemTiledCopyB`、`SM90_TMA_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM90_TMA_LOAD_MULTICAST` 必须满足“类型相同”）））或（（`size(AtomThrShapeMNK{})` 取值等于 `2`）且（（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD` 必须满足“类型相同”）或（`GmemTiledCopyB`、`SM100_TMA_2SM_LOAD_MULTICAST` 必须满足“类型相同”）））。 [原特化第 266 行](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/include/cutlass/gemm/collective/sm103_blockscaled_mma_warpspecialized.hpp#L266)
+
+[返回SM103 collective 专题](target-selection.md#libraries) · [GPU Wiki 目录](../../README.md)
+
+[在同架构和问题中切换分册](target-selection-libraries-guide.md#category-0d536c900)

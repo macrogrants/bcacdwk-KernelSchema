@@ -1,0 +1,39 @@
+float clPeak::run_kernel(cl::CommandQueue &queue, cl::Kernel &kernel,
+                         cl::NDRange &globalSize, cl::NDRange &localSize,
+                         unsigned int targetTimeUsLocal, unsigned int forcedIters)
+{
+  // Keep every launch within the kernel's own work-group limit.
+  cl::Device dev = queue.getInfo<CL_QUEUE_DEVICE>();
+  clampToKernelWG(dev, kernel, globalSize, localSize);
+
+  // Time `n` dispatches batched into one submit; returns total time in us.
+  // Used for both the calibration probe and the real timed run so the timing
+  // methodology matches in both phases.
+  auto runBatch = [&](unsigned int n) -> float {
+    auto t1 = std::chrono::high_resolution_clock::now();
+    for (unsigned int i = 0; i < n; i++)
+      queue.enqueueNDRangeKernel(kernel, cl::NullRange, globalSize, localSize);
+    queue.finish();
+    auto t2 = std::chrono::high_resolution_clock::now();
+    return (float)std::chrono::duration_cast<std::chrono::microseconds>(t2 - t1).count();
+  };
+
+  // Phase 1: untimed warmup (cache + clock ramp). Keep each warmup as its own
+  // completed submission so slow kernels do not get batched before calibration.
+  for (unsigned int w = 0; w < warmupCount; w++)
+  {
+    queue.enqueueNDRangeKernel(kernel, cl::NullRange, globalSize, localSize);
+    queue.finish();
+  }
+
+  // Phase 2: timed calibration probe. Keep this to one dispatch so warmupCount
+  // does not force a multi-dispatch submit on slow kernels.
+  unsigned int probeIters = 1;
+  float probeUs = runBatch(probeIters);
+  double per_iter_us = (double)probeUs / (double)probeIters;
+
+  // Phase 3: real timed run with calibrated iter count.
+  unsigned int iters = pickIters(per_iter_us, targetTimeUsLocal, forcedIters);
+  float timed = runBatch(iters);
+  return (timed / static_cast<float>(iters));
+}

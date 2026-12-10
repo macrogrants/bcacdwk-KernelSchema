@@ -1,0 +1,395 @@
+--- r06/hardware/nvidia/E10002-b200-hardware-specifications.md
++++ r07/hardware/nvidia/E10002-b200-hardware-specifications.md
+@@ -208,14 +208,14 @@
+ | capacity_gb | 180 GB | b200，arch=blackwell，sm_arch=sm_100，cc=10.0 |
+ | shared_memory_kb_per_sm | 228 KB/SM | b200，arch=blackwell，sm_arch=sm_100，cc=10.0 |
+ | Overview | tensor map 让硬件按布局执行异步 tile 搬运。 | SM100 / Blackwell（SM100，B300 另核工具版本和 10.3 目标） |
+-| Key Properties | 原表的“256 B/元素”“所有 tcgen05 需 128B swizzle”和任意 FP32↔BF16/FP16 转换缺少 CUDA API 依据，以 的 dtype 与 box/stride 条件为准。 | SM100 / Blackwell（SM100，B300 另核工具版本和 10.3 目标） |
++| Key Properties | 原表的“256 B/元素”“所有 tcgen05 需 128B swizzle”和任意 FP32↔BF16/FP16 转换缺少 CUDA API 依据，编码 TMA tensor map 时需给出元素类型、各维尺寸、全局 byte stride、box 与 swizzle，内层跨度还须符合所选 swizzle 的字节宽度。 | SM100 / Blackwell（SM100，B300 另核工具版本和 10.3 目标） |
+ | TMA Descriptor | host 编码 tensor map，把 rank、base、byte strides、box 和 interleave/swizzle 一并核。 | SM100 / Blackwell（SM100，B300 另核工具版本和 10.3 目标） |
+ | Asynchronous Copy Operations | load 与 store 的完成机制不同，不能互换 arrival 和 bulk group 等待。 | SM100 / Blackwell（SM100，B300 另核工具版本和 10.3 目标） |
+ | mbarrier Synchronization | 为正确的 barrier 阶段登记字节并等待。 | SM100 / Blackwell（SM100，B300 另核工具版本和 10.3 目标） |
+ | TMA Multicast | multicast 要求同 cluster 确定收件者、rank mask 和各自完成条件，输入 tile 被共享不蕴含固定 DRAM 节省倍数。 | SM100 / Blackwell（SM100，B300 另核工具版本和 10.3 目标） |
+ | Blackwell-Specific Enhancements | Blackwell 的 cluster/CTA-group 变体按支持表、rank 与 operand 检查。 | SM100 / Blackwell（SM100，B300 另核工具版本和 10.3 目标） |
+ | Performance Considerations | 作者建议 3–5 stages 是策略假设，随 SMEM、延迟和并发变化，128B/swizzle 或固定节省倍数无通用保证。 | SM100 / Blackwell（SM100，B300 另核工具版本和 10.3 目标） |
+-| CuTe-DSL Example | 示例属于 CuTe DSL 代码，历史 以真实包和 kernel 核生效路径。 | SM100 / Blackwell（SM100，B300 另核工具版本和 10.3 目标） |
++| CuTe-DSL Example | CuTe DSL 的 producer 预置当前 stage 的事务字节，再发出 TMA load。consumer 等同一槽位的 phase 到齐后读 shared。[CuTe DSL 的搬运完成条件](../../programming/cute-dsl/E70003-async-copy-and-pipeline-completion.md#async-copy) | SM100 / Blackwell（SM100，B300 另核工具版本和 10.3 目标） |
+ 
+ <a id="on-chip-memory"></a>
+ 
+@@ -251,17 +251,17 @@
+ | --- | --- | --- |
+ | what | 硬件异步搬运 global/shared 间数据，记录给出多维与 multicast 参数。 | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+ | why_it_matters | TMA offloads data movement from CUDA cores entirely -- a single thread issues the transfer, and the TMA hardware engine handles the multi-dimensional copy, address calculation, out-of-bounds clamping, and format conversion. | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+-| parameters.transfer_direction | GMEM <→ SMEM (bidirectional) | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
++| parameters.transfer_direction | GMEM→SMEM load，SMEM→GMEM store | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+ | parameters.dimensionality | 1D to 5D tensor copies | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+-| parameters.max_transfer_size | Up to 256 bytes per element, tiles up to 128x256 | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+-| parameters.swizzle_modes | None, 32B, 64B, 128B (128B required for tcgen05) | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+-| parameters.format_conversion | FP32<→BF16, FP32<→FP16 during transfer | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
++| parameters.max_transfer_size | 历史记录给出 256 B/元素、128×256 tile，未提供足以将其作为通用上限的 tensor map 类型与形状。元素宽度取编码 dtype，拷贝范围取 box。 | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
++| parameters.swizzle_modes | 列出的 swizzle 为 None、32 B、64 B、128 B。tcgen05 的描述符取决于 MMA 布局与 dtype，多个 swizzle 有[逐元素验证](../../microbench/nvidia/b300/tensor/E20041-fp4-matrix-operand-layout-and-scale.md#published-layout-checks)。 | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
++| parameters.format_conversion | 历史记录列出 FP32↔BF16、FP32↔FP16，现有材料没有给出可实现任意此类转换的 CUDA tensor map 编码。按实际 encoding 的元素类型解读传输。 | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+ | parameters.multicast | Single GMEM tile → multiple CTAs in a cluster | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+-| parameters.synchronization | mbarrier-based (arrive/wait) | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
++| parameters.synchronization | GMEM→SMEM 的完成字节记入 mbarrier，SMEM→GMEM 的发起方提交并等待 bulk group。 | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+ | parameters.thread_requirement | Single thread issues the operation | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+ | what | SM100 分析文记载每 SM 256KB TMEM，可放 tcgen05.mma 累加器，部署规格另证。 | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+ | why_it_matters | Defines a capability of blackwell that a kernel must target explicitly，the constraints below are hardware-imposed, not tuning choices. | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+-| semantics | 条目涵盖异步 tensor copy 和 cluster multicast，具体方向和变体见原 syntax。 | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
++| semantics | 条目涵盖异步 tensor copy 和 cluster multicast，从 GMEM 读入时，mask 按 cluster rank 选各 CTA 的 SMEM，完成字节计入相应 mbarrier。反向 SMEM→GMEM store 用 bulk group 提交并等待。[PTX 的地址方向与完成协议](../../programming/ptx/E80003-async-bulk-copy-and-address-spaces.md#async) · [B300 上的 rank mask 与接收对照](../../microbench/nvidia/b300/memory/E20021-tensor-memory-accelerator-bulk-and-prefetch.md#cp-async-bulk-tensor-operands-and-participants) | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+ | semantics | 区分 cache hint、一次性流式读取和向量读，hint 的硬件效果需要测量。 | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+ | semantics | 分配 TMEM columns。 | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+ | semantics | 将 SMEM 侧数据转往 TMEM。 | blackwell，arch=blackwell，sm_arch=sm_100，cc=None |
+--- r06/hardware/nvidia/E10006-h100-sxm-hardware-specifications.md
++++ r07/hardware/nvidia/E10006-h100-sxm-hardware-specifications.md
+@@ -86,7 +86,7 @@
+ | FP32 (Tensor Core / TF32) | Peak TFLOPS = 494.7 TFLOPS，With Sparsity = 989.4 TFLOPS | NVIDIA H100 SXM (sm_90, Hopper)，TF32 matrix multiply |
+ | FP16 / BF16 (Tensor Core) | Peak TFLOPS = 989.4 TFLOPS，With Sparsity = 1,978.9 TFLOPS | NVIDIA H100 SXM (sm_90, Hopper)，Training / Inference |
+ | FP8 (Tensor Core) | Peak TFLOPS = 1,978.9 TFLOPS，With Sparsity = 3,957.8 TFLOPS | NVIDIA H100 SXM (sm_90, Hopper)，Inference |
+-| INT8 (Tensor Core) | Peak TFLOPS = 1,978.9 TOPS（INT 行，见同行及主表表头），With Sparsity = 3,957.8 TOPS（INT 行，见同行及主表表头） | NVIDIA H100 SXM (sm_90, Hopper)，Quantized inference |
++| INT8 (Tensor Core) | 稠密 1,978.9 TOPS，带稀疏 3,957.8 TOPS。两列均计 INT8 整数运算。 | NVIDIA H100 SXM (sm_90, Hopper)，Quantized inference |
+ 
+ <a id="memory"></a>
+ 
+@@ -183,17 +183,19 @@
+ 
+ 适用范围：NVIDIA H100 SXM (sm_90, Hopper)（库或项目条件），工具内置 roofline 假设，对应版本、精度和稀疏条件须核。
+ 
++表中是该软件模型的峰值参数。浮点按 TFLOPS，INT8 按每秒万亿次整数运算（TOPS）。模型未单列稠密与稀疏两种配置。
++
+ **软件实现或预算条件**
+ 
+ | 属性或实验项 | 值与单位 |
+ | --- | --- |
+-| fp64_tensor | 33.5 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp32_cuda | 67.0 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| tf32 | 494.7 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp16 | 989.4 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| bf16 | 989.4 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp8 | 1978.9 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| int8 | 1978.9 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
++| fp64_tensor | 33.5 TFLOPS |
++| fp32_cuda | 67.0 TFLOPS |
++| tf32 | 494.7 TFLOPS |
++| fp16 | 989.4 TFLOPS |
++| bf16 | 989.4 TFLOPS |
++| fp8 | 1978.9 TFLOPS |
++| int8 | 1978.9 TOPS |
+ | memory_bandwidth_tb_s | 3.35 TB/s |
+ | num_units | 132 SM |
+ | unit_type | SM |
+--- r06/hardware/nvidia/E10007-h200-hardware-specifications.md
++++ r07/hardware/nvidia/E10007-h200-hardware-specifications.md
+@@ -80,17 +80,19 @@
+ 
+ 适用范围：NVIDIA H200 (sm_90, Hopper, HBM3e)（库或项目条件），工具内置 roofline 假设，对应版本、精度和稀疏条件须核。
+ 
++表中是该软件模型的峰值参数。浮点按 TFLOPS，INT8 按每秒万亿次整数运算（TOPS）。模型未单列稠密与稀疏两种配置。
++
+ **软件实现或预算条件**
+ 
+ | 属性或实验项 | 值与单位 |
+ | --- | --- |
+-| fp64_tensor | 33.5 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp32_cuda | 67.0 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| tf32 | 494.7 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp16 | 989.4 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| bf16 | 989.4 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp8 | 1978.9 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| int8 | 1978.9 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
++| fp64_tensor | 33.5 TFLOPS |
++| fp32_cuda | 67.0 TFLOPS |
++| tf32 | 494.7 TFLOPS |
++| fp16 | 989.4 TFLOPS |
++| bf16 | 989.4 TFLOPS |
++| fp8 | 1978.9 TFLOPS |
++| int8 | 1978.9 TOPS |
+ | memory_bandwidth_tb_s | 4.8 TB/s |
+ | num_units | 132 SM |
+ | unit_type | SM |
+--- r06/hardware/nvidia/E10008-h20-hardware-specifications.md
++++ r07/hardware/nvidia/E10008-h20-hardware-specifications.md
+@@ -95,15 +95,17 @@
+ 
+ 适用范围：NVIDIA H20 (sm_90, Hopper)（库或项目条件），工具内置 roofline 假设，对应版本、精度和稀疏条件须核。
+ 
++表中是该软件模型的峰值参数。浮点按 TFLOPS，INT8 按每秒万亿次整数运算（TOPS）。模型未单列稠密与稀疏两种配置。
++
+ **软件实现或预算条件**
+ 
+ | 属性或实验项 | 值与单位 |
+ | --- | --- |
+-| fp16 | 148.0 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| bf16 | 148.0 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp8 | 296.0 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| int8 | 296.0 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp32_cuda | 39.6 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
++| fp16 | 148.0 TFLOPS |
++| bf16 | 148.0 TFLOPS |
++| fp8 | 296.0 TFLOPS |
++| int8 | 296.0 TOPS |
++| fp32_cuda | 39.6 TFLOPS |
+ | memory_bandwidth_tb_s | 4.0 TB/s |
+ | num_units | 78 SM |
+ | unit_type | SM |
+--- r06/hardware/amd/E10018-mi300x-hardware-specifications.md
++++ r07/hardware/amd/E10018-mi300x-hardware-specifications.md
+@@ -92,7 +92,7 @@
+ | TF32 (Matrix) | Peak TFLOPS = 653.7 TFLOPS，With Sparsity = 1,307.4 TFLOPS | AMD Instinct MI300X (gfx942 / CDNA3)，Training (low-precision matmul) |
+ | FP16 / BF16 (Matrix) | Peak TFLOPS = 1,307.4 TFLOPS，With Sparsity = 2,614.9 TFLOPS | AMD Instinct MI300X (gfx942 / CDNA3)，Inference / Training |
+ | FP8 (Matrix) | Peak TFLOPS = 2,614.9 TFLOPS，With Sparsity = 5,229.8 TFLOPS | AMD Instinct MI300X (gfx942 / CDNA3)，Inference |
+-| INT8 (Matrix) | Peak TFLOPS = 2,614.9 TOPS（INT 行，见同行及主表表头），With Sparsity = 5,229.8 列头 Peak TFLOPS，INT8 行按整数运算解读，见原行 | AMD Instinct MI300X (gfx942 / CDNA3)，Quantized inference |
++| INT8 (Matrix) | 稠密 2,614.9 TOPS，带稀疏 5,229.8 TOPS。历史表共用 Peak TFLOPS 列名，本行计 INT8 整数运算。 | AMD Instinct MI300X (gfx942 / CDNA3)，Quantized inference |
+ | Matrix Cores (MFMA units) | Value = 1,216 | AMD Instinct MI300X (gfx942 / CDNA3) / Compute Units |
+ | BF16 Peak TFLOPS | 1,307.4 | MI308X vs MI300X Quick Comparison |
+ | MFMA Max K | CDNA3 MI300X (gfx942) = 32 (BF16) | Architecture Parameter Comparison Table |
+@@ -298,18 +298,20 @@
+ 
+ 适用范围：AMD Instinct MI300X (gfx942, CDNA3)（库或项目条件），工具内置 roofline 假设，对应版本、精度和稀疏条件须核。
+ 
++表中是该软件模型的峰值参数。浮点按 TFLOPS，INT8 按每秒万亿次整数运算（TOPS）。模型未单列稠密与稀疏两种配置。
++
+ **软件实现或预算条件**
+ 
+ | 属性或实验项 | 值与单位 |
+ | --- | --- |
+-| fp64_vector | 81.7 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp64_matrix | 163.4 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp32 | 163.4 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| tf32 | 653.7 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp16 | 1307.4 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| bf16 | 1307.4 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp8 | 2614.9 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| int8 | 2614.9 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
++| fp64_vector | 81.7 TFLOPS |
++| fp64_matrix | 163.4 TFLOPS |
++| fp32 | 163.4 TFLOPS |
++| tf32 | 653.7 TFLOPS |
++| fp16 | 1307.4 TFLOPS |
++| bf16 | 1307.4 TFLOPS |
++| fp8 | 2614.9 TFLOPS |
++| int8 | 2614.9 TOPS |
+ | memory_bandwidth_tb_s | 5.3 TB/s |
+ | num_units | 304 CU |
+ | unit_type | CU |
+--- r06/hardware/amd/E10019-mi308x-hardware-specifications.md
++++ r07/hardware/amd/E10019-mi308x-hardware-specifications.md
+@@ -83,7 +83,7 @@
+ | 参数 | 规格或量值 | 设备与适用条件 |
+ | --- | --- | --- |
+ | FP16 / BF16 (Matrix) | Peak TFLOPS = 206 TFLOPS | AMD Instinct MI308X (gfx942 / CDNA3)，Repository reference peak，verify on deployed MI308X · AMD Instinct MI308X (gfx942 / CDNA3)，Repository reference peak，verify on deployed MI308X |
+-| FP8 / INT8 (Matrix) | Peak TFLOPS = 412 TFLOPS | AMD Instinct MI308X (gfx942 / CDNA3)，Based on CDNA3 architecture 2× BF16 ratio · AMD Instinct MI308X (gfx942 / CDNA3)，2× BF16 ratio per CDNA3 architecture |
++| FP8 / INT8 (Matrix) | 库内参考按 BF16 的 2 倍估算，FP8 为 412 TFLOPS，按 INT8 整数运算计为 412 TOPS。 | AMD Instinct MI308X (gfx942 / CDNA3)，Based on CDNA3 architecture 2× BF16 ratio · AMD Instinct MI308X (gfx942 / CDNA3)，2× BF16 ratio per CDNA3 architecture |
+ | TF32 (Matrix) | Peak TFLOPS = 172.0 TFLOPS | AMD Instinct MI308X (gfx942 / CDNA3)，Low-precision matmul training |
+ | MFMA Units | Value = 320 (4 per CU) | AMD Instinct MI308X (gfx942 / CDNA3) / Compute Units |
+ | BF16 Peak TFLOPS | 206 | MI308X vs MI300X Quick Comparison |
+@@ -217,14 +217,16 @@
+ 
+ 适用范围：AMD Instinct MI308X (gfx942, CDNA3)（库或项目条件），工具内置 roofline 假设，对应版本、精度和稀疏条件须核。
+ 
++表中是该软件模型的峰值参数。浮点按 TFLOPS，INT8 按每秒万亿次整数运算（TOPS）。模型未单列稠密与稀疏两种配置。
++
+ **软件实现或预算条件**
+ 
+ | 属性或实验项 | 值与单位 |
+ | --- | --- |
+-| fp16 | 232.0 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| bf16 | 232.0 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp8 | 465.0 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| int8 | 465.0 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
++| fp16 | 232.0 TFLOPS |
++| bf16 | 232.0 TFLOPS |
++| fp8 | 465.0 TFLOPS |
++| int8 | 465.0 TOPS |
+ | memory_bandwidth_tb_s | 5.3 TB/s |
+ | num_units | 80 CU |
+ | unit_type | CU |
+--- r06/hardware/amd/E10020-mi355x-hardware-specifications.md
++++ r07/hardware/amd/E10020-mi355x-hardware-specifications.md
+@@ -221,18 +221,20 @@
+ 
+ 适用范围：AMD Instinct MI355X (gfx950, CDNA4, HBM3e)（库或项目条件），工具内置 roofline 假设，对应版本、精度和稀疏条件须核。
+ 
++表中是该软件模型的峰值参数。浮点按 TFLOPS，INT8 按每秒万亿次整数运算（TOPS）。模型未单列稠密与稀疏两种配置。
++
+ **软件实现或预算条件**
+ 
+ | 属性或实验项 | 值与单位 |
+ | --- | --- |
+-| fp64 | 78.6 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp32 | 157.3 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp16 | 5033.2 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| bf16 | 5033.2 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp8 | 10066.4 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| int8 | 10066.4 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp6 | 20132.6 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
+-| fp4 | 20132.6 TFLOPS（原工具函数命名，整数原表另核 TOPS） |
++| fp64 | 78.6 TFLOPS |
++| fp32 | 157.3 TFLOPS |
++| fp16 | 5033.2 TFLOPS |
++| bf16 | 5033.2 TFLOPS |
++| fp8 | 10066.4 TFLOPS |
++| int8 | 10066.4 TOPS |
++| fp6 | 20132.6 TFLOPS |
++| fp4 | 20132.6 TFLOPS |
+ | memory_bandwidth_tb_s | 8.0 TB/s |
+ | num_units | 256 CU |
+ | unit_type | CU |
+--- r06/microbench/nvidia/b300/tensor/E20003-tcgen05-mma-issue-and-completion.md
++++ r07/microbench/nvidia/b300/tensor/E20003-tcgen05-mma-issue-and-completion.md
+@@ -303,7 +303,7 @@
+ | BF16 三种 swizzle 均取字节地址右移七位，再取低 3/2/1 位异或到 bit4 起，BASE32B 异或到 bit5 起 | + hardware TMA dump reverse-engineer |
+ | M128N64K64 BF16 的 SW128 可把八元素 chunk 编号与 row 低三位异或，8192 项全对 | 逐元素/位对照、运行返回/正确性，hand-swizzle + cell verify · [M128N64K64] |
+ | SW64 K32 和 SW32 K16 的正确性分别 4096/4096、2048/2048 | 逐元素/位对照、运行返回/正确性，layout + cell verify |
+-| 窄 swizzle 的 SBO 随宽度，B 的 MN-major SW128 通式 SBO=N，N>64 时 LBO=0x40，详见 FP4 布局 | 与规格/库对照，vendor lib make_umma_desc dump + 跨配置比对 |
++| 窄 swizzle 的 SBO 随宽度。BF16 B 的 MN-major SW128 在所测 N=64–512、K=16–128 中，SBO=N，N>64 时 LBO=0x40，否则为 0。[描述符与 FP4 操作数布局](E20041-fp4-matrix-operand-layout-and-scale.md#operand-layout) | 与规格/库对照，vendor lib make_umma_desc dump + 跨配置比对 |
+ | BASE32B 仅 MN-major，在普通 f16 主 B 操作数对照 0/8192，不能用它替代通用 SW128 | 逐元素/位对照、运行返回/正确性，cell verify + control |
+ | LT0/2/4/6 与各自物理布局匹配时通过，3/5/7 未列为供应库可用布局 | 逐元素/位对照、运行返回/正确性，cell verify |
+ | swizzle 按字节和 16B chunk 定义，随元素位宽调整每块元素数 | cross-validation |
+--- r06/microbench/nvidia/b300/arithmetic/E20009-packed-half-and-bfloat-arithmetic.md
++++ r07/microbench/nvidia/b300/arithmetic/E20009-packed-half-and-bfloat-arithmetic.md
+@@ -160,7 +160,7 @@
+ | ReLU 将负值清零，正无穷与 NaN 均保留 | probe (opposite NaN handling vs .sat) |
+ | FTZ 会清零次正规输入和结果，包括乘法的 2^-18 样例 | probe |
+ | 默认 min/max 遇一个 NaN 取另一数，NaN 修饰改为传播 | probe |
+-| 十万随机对的受支持 FMA、乘、加、减等形态逐 lane 对齐参考，BF16 SAT 的适用性以 为准 | 随机输入/种子、逐元素/位对照，random bit-exact vs double-intermediate + __double2half/bfloat16 RNE · [N=100000] |
++| 十万随机对的受支持 FMA、乘、加、减等形态逐 lane 对齐参考，所测 ptxas 对 F16x2 的 SAT 形式接受，对 BF16x2 的 add/mul/sub/fma SAT 形式拒绝，后者未进入数值比对。[编译检查](#packed-half-math-machine-code) | 随机输入/种子、逐元素/位对照，random bit-exact vs double-intermediate + __double2half/bfloat16 RNE · [N=100000] |
+ | FMA 单次舍入与分开的乘加在约 49% 样本上有差别 | 随机输入/种子，random |
+ | 每对元素的 affine+ReLU 尾声只需转换、HFMA2.RELU、存储，40 万元素一致 | 随机输入/种子、逐元素/位对照，random bit-exact · [N=4] |
+ | 逐列打包和逐 token 广播两种 scale 均通过位级验证 | 随机输入/种子，random |
+--- r06/microbench/nvidia/b300/measurement/E20050-dependency-chain-and-independent-issue-windows.md
++++ r07/microbench/nvidia/b300/measurement/E20050-dependency-chain-and-independent-issue-windows.md
+@@ -99,24 +99,26 @@
+ 
+ 本类含 latency、throughput、bandwidth、生成 opcode、正确性与置信状态。读者按具体指令/形态进入，保原单位和测法。
+ 
++FADD、IADD3 等 `wps4` 窗口每 SMSP 用 4 个 warp，每 warp 8 条独立链，K 取 16、32、64。单一 opcode 的间隔不能单独确定不同 opcode 是否共享执行资源。另测 HADD2、HMUL2 时，约半数目标操作编成 HFMA2，混合链分别为 1.9570、1.9733 cyc/warp-inst/SMSP。[两条混合链的 SASS 条件与结果](E20110-sass-dependency-and-issue-calibration.md#issue-and-result)
++
+ | 可作的判断 | 适用条件与未确定项 |
+ | --- | --- |
+-| F2FP 2.001325334821429 cycles / warp instruction per SMSP | thr.F2FP.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| FADD 1.0030691964285716 cycles / warp instruction per SMSP | thr.FADD.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| FADD2 1.985909598214286 cycles / warp instruction per SMSP | thr.FADD2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| FFMA 1.0068359375 cycles / warp instruction per SMSP | thr.FFMA.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| FFMA2 1.9869559151785716 cycles / warp instruction per SMSP | thr.FFMA2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，operand count is contested by later ffma2_operands protocol |
+-| FMNMX 2.001569475446429 cycles / warp instruction per SMSP | thr.FMNMX.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| FMUL 1.0089285714285716 cycles / warp instruction per SMSP | thr.FMUL.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| FMUL2 1.9869559151785716 cycles / warp instruction per SMSP | thr.FMUL2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| HFMA2 1.9732840401785716 cycles / warp instruction per SMSP | thr.HFMA2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| I2FP 1.9933035714285718 cycles / warp instruction per SMSP | thr.I2FP.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| IADD3 1.9972098214285716 cycles / warp instruction per SMSP | thr.IADD3.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| IMAD 1.9974888392857146 cycles / warp instruction per SMSP | thr.IMAD.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| LOP3 1.9994419642857144 cycles / warp instruction per SMSP | thr.LOP3.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| PRMT 1.9994419642857144 cycles / warp instruction per SMSP | thr.PRMT.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| SHF 1.9994419642857144 cycles / warp instruction per SMSP | thr.SHF.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| VIMNMX 1.9972098214285716 cycles / warp instruction per SMSP | thr.VIMNMX.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
++| F2FP 2.001325334821429 cycles / warp instruction per SMSP | thr.F2FP.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 按所列 opcode 统计独立发射间隔 |
++| FADD 1.0030691964285716 cycles / warp instruction per SMSP | thr.FADD.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 按所列 opcode 统计独立发射间隔 |
++| FADD2 1.985909598214286 cycles / warp instruction per SMSP | thr.FADD2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 按所列 opcode 统计独立发射间隔 |
++| FFMA 1.0068359375 cycles / warp instruction per SMSP | thr.FFMA.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 按所列 opcode 统计独立发射间隔 |
++| FFMA2 1.9869559151785716 cycles / warp instruction per SMSP | thr.FFMA2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 这里是独立发射窗。同表另测 1、2、3 对变化输入，分别为 2.01、2.26、3.03 cycles/op，标量 FFMA 对照为 1.49，对应先前窗口约 1.007。 |
++| FMNMX 2.001569475446429 cycles / warp instruction per SMSP | thr.FMNMX.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 按所列 opcode 统计独立发射间隔 |
++| FMUL 1.0089285714285716 cycles / warp instruction per SMSP | thr.FMUL.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 按所列 opcode 统计独立发射间隔 |
++| FMUL2 1.9869559151785716 cycles / warp instruction per SMSP | thr.FMUL2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 按所列 opcode 统计独立发射间隔 |
++| HFMA2 1.9732840401785716 cycles / warp instruction per SMSP | thr.HFMA2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 按所列 opcode 统计独立发射间隔 |
++| I2FP 1.9933035714285718 cycles / warp instruction per SMSP | thr.I2FP.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 按所列 opcode 统计独立发射间隔 |
++| IADD3 1.9972098214285716 cycles / warp instruction per SMSP | thr.IADD3.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 按所列 opcode 统计独立发射间隔 |
++| IMAD 1.9974888392857146 cycles / warp instruction per SMSP | thr.IMAD.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 按所列 opcode 统计独立发射间隔 |
++| LOP3 1.9994419642857144 cycles / warp instruction per SMSP | thr.LOP3.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 按所列 opcode 统计独立发射间隔 |
++| PRMT 1.9994419642857144 cycles / warp instruction per SMSP | thr.PRMT.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 按所列 opcode 统计独立发射间隔 |
++| SHF 1.9994419642857144 cycles / warp instruction per SMSP | thr.SHF.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 按所列 opcode 统计独立发射间隔 |
++| VIMNMX 1.9972098214285716 cycles / warp instruction per SMSP | thr.VIMNMX.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 按所列 opcode 统计独立发射间隔 |
+ | empty group1 commit minus arrive baseline -4.70 cycles difference | offset-corrected spin waiter，GPU values -5.17 / -4.24，n not reported compatible with zero within ~2 SE，installed lower bound 1 cycle belongs to model |
+ | empty 2CTA multicast commit minus arrive baseline 21.5 cycles difference | leader spin waiter，GPU values 18.72 / 24.28，n not reported empty commit, no queued MMA，no throughput or payload round trip |
+ | estimated peer minus leader wake 29.93 cycles | peer sends flag to leader shared memory，subtract half 实测 flag RTT，n=1024/card, 30.04 / 29.82 symmetric path assumed，experimental |
+--- r06/microbench/nvidia/b300/measurement/E20110-sass-dependency-and-issue-calibration.md
++++ r07/microbench/nvidia/b300/measurement/E20110-sass-dependency-and-issue-calibration.md
+@@ -9,6 +9,8 @@
+ ## 依赖链、空窗和推断的分母
+ 
+ 作者对本条件、操作和窗口报告的观察。 以同次操作与计时器确定分母，模型的常量及结构回退另列。
++
++FADD、IADD3 等 `wps4` 窗口每 SMSP 用 4 个 warp，每 warp 8 条独立链，K 取 16、32、64。单一 opcode 的间隔不能单独确定不同 opcode 是否共享执行资源。另测 HADD2、HMUL2 时，约半数目标操作编成 HFMA2，混合链分别为 1.9570、1.9733 cyc/warp-inst/SMSP。[两条混合链的 SASS 条件与结果](#issue-and-result)
+ 
+ | 对象与配置 | 原统计量及值 | 计时、分母及证据 |
+ | --- | --- | --- |
+@@ -25,22 +27,22 @@
+ | LDTM 32x32b.x4 | TMEM-wait-32x32b.x4 12.45 cycles / dependent step | slope in U of tcgen05.ld + wait::ld + consume，per-card [12.45, 12.45], n=6144 per GPU · TMEM-wait-32x32b.x4 / cycles / dependent step · uses scoreboard round trip, distinct from independent issue，shape alone does not establish pack::16b |
+ | LDTM 32x32b.x64 | TMEM-wait-32x32b.x64 43.73 cycles / dependent step | slope in U of tcgen05.ld + wait::ld + consume，per-card [43.73, 43.73], n=6144 per GPU · TMEM-wait-32x32b.x64 / cycles / dependent step · uses scoreboard round trip, distinct from independent issue，shape alone does not establish pack::16b |
+ | LDTM 32x32b.x8 | TMEM-wait-32x32b.x8 14.38 cycles / dependent step | slope in U of tcgen05.ld + wait::ld + consume，per-card [14.38, 14.38], n=6144 per GPU · TMEM-wait-32x32b.x8 / cycles / dependent step · uses scoreboard round trip, distinct from independent issue，shape alone does not establish pack::16b |
+-| F2FP | issue-F2FP 2.001325334821429 cycles / warp instruction per SMSP | thr.F2FP.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-F2FP / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| FADD | issue-FADD 1.0030691964285716 cycles / warp instruction per SMSP | thr.FADD.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-FADD / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| FADD2 | issue-FADD2 1.985909598214286 cycles / warp instruction per SMSP | thr.FADD2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-FADD2 / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| FFMA | issue-FFMA 1.0068359375 cycles / warp instruction per SMSP | thr.FFMA.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-FFMA / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| FFMA2 | issue-FFMA2 1.9869559151785716 cycles / warp instruction per SMSP | thr.FFMA2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-FFMA2 / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，operand count is contested by later ffma2_operands protocol |
+-| FMNMX | issue-FMNMX 2.001569475446429 cycles / warp instruction per SMSP | thr.FMNMX.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-FMNMX / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| FMUL | issue-FMUL 1.0089285714285716 cycles / warp instruction per SMSP | thr.FMUL.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-FMUL / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| FMUL2 | issue-FMUL2 1.9869559151785716 cycles / warp instruction per SMSP | thr.FMUL2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-FMUL2 / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| HFMA2 | issue-HFMA2 1.9732840401785716 cycles / warp instruction per SMSP | thr.HFMA2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-HFMA2 / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| I2FP | issue-I2FP 1.9933035714285718 cycles / warp instruction per SMSP | thr.I2FP.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-I2FP / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| IADD3 | issue-IADD3 1.9972098214285716 cycles / warp instruction per SMSP | thr.IADD3.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-IADD3 / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| IMAD | issue-IMAD 1.9974888392857146 cycles / warp instruction per SMSP | thr.IMAD.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-IMAD / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| LOP3 | issue-LOP3 1.9994419642857144 cycles / warp instruction per SMSP | thr.LOP3.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-LOP3 / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| PRMT | issue-PRMT 1.9994419642857144 cycles / warp instruction per SMSP | thr.PRMT.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-PRMT / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| SHF | issue-SHF 1.9994419642857144 cycles / warp instruction per SMSP | thr.SHF.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-SHF / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
+-| VIMNMX | issue-VIMNMX 1.9972098214285716 cycles / warp instruction per SMSP | thr.VIMNMX.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-VIMNMX / cycles / warp instruction per SMSP · source-specific pipe class，dependent latency and multi-op mixes separate，see source for mixed-class exception or sharing |
++| F2FP | issue-F2FP 2.001325334821429 cycles / warp instruction per SMSP | thr.F2FP.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-F2FP / cycles / warp instruction per SMSP · 按所列 opcode 统计独立发射间隔 |
++| FADD | issue-FADD 1.0030691964285716 cycles / warp instruction per SMSP | thr.FADD.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-FADD / cycles / warp instruction per SMSP · 按所列 opcode 统计独立发射间隔 |
++| FADD2 | issue-FADD2 1.985909598214286 cycles / warp instruction per SMSP | thr.FADD2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-FADD2 / cycles / warp instruction per SMSP · 按所列 opcode 统计独立发射间隔 |
++| FFMA | issue-FFMA 1.0068359375 cycles / warp instruction per SMSP | thr.FFMA.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-FFMA / cycles / warp instruction per SMSP · 按所列 opcode 统计独立发射间隔 |
++| FFMA2 | issue-FFMA2 1.9869559151785716 cycles / warp instruction per SMSP | thr.FFMA2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-FFMA2 / cycles / warp instruction per SMSP · 这里是独立发射窗。同表另测 1、2、3 对变化输入，分别为 2.01、2.26、3.03 cycles/op，标量 FFMA 对照为 1.49，对应先前窗口约 1.007。 |
++| FMNMX | issue-FMNMX 2.001569475446429 cycles / warp instruction per SMSP | thr.FMNMX.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-FMNMX / cycles / warp instruction per SMSP · 按所列 opcode 统计独立发射间隔 |
++| FMUL | issue-FMUL 1.0089285714285716 cycles / warp instruction per SMSP | thr.FMUL.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-FMUL / cycles / warp instruction per SMSP · 按所列 opcode 统计独立发射间隔 |
++| FMUL2 | issue-FMUL2 1.9869559151785716 cycles / warp instruction per SMSP | thr.FMUL2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-FMUL2 / cycles / warp instruction per SMSP · 按所列 opcode 统计独立发射间隔 |
++| HFMA2 | issue-HFMA2 1.9732840401785716 cycles / warp instruction per SMSP | thr.HFMA2.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-HFMA2 / cycles / warp instruction per SMSP · 按所列 opcode 统计独立发射间隔 |
++| I2FP | issue-I2FP 1.9933035714285718 cycles / warp instruction per SMSP | thr.I2FP.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-I2FP / cycles / warp instruction per SMSP · 按所列 opcode 统计独立发射间隔 |
++| IADD3 | issue-IADD3 1.9972098214285716 cycles / warp instruction per SMSP | thr.IADD3.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-IADD3 / cycles / warp instruction per SMSP · 按所列 opcode 统计独立发射间隔 |
++| IMAD | issue-IMAD 1.9974888392857146 cycles / warp instruction per SMSP | thr.IMAD.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-IMAD / cycles / warp instruction per SMSP · 按所列 opcode 统计独立发射间隔 |
++| LOP3 | issue-LOP3 1.9994419642857144 cycles / warp instruction per SMSP | thr.LOP3.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-LOP3 / cycles / warp instruction per SMSP · 按所列 opcode 统计独立发射间隔 |
++| PRMT | issue-PRMT 1.9994419642857144 cycles / warp instruction per SMSP | thr.PRMT.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-PRMT / cycles / warp instruction per SMSP · 按所列 opcode 统计独立发射间隔 |
++| SHF | issue-SHF 1.9994419642857144 cycles / warp instruction per SMSP | thr.SHF.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-SHF / cycles / warp instruction per SMSP · 按所列 opcode 统计独立发射间隔 |
++| VIMNMX | issue-VIMNMX 1.9972098214285716 cycles / warp instruction per SMSP | thr.VIMNMX.wps4: 4 warps/SMSP × 8 independent chains, K 16/32/64 · issue-VIMNMX / cycles / warp instruction per SMSP · 按所列 opcode 统计独立发射间隔 |
+ | empty group1 commit minus arrive baseline | commit-1 -4.70 cycles difference | offset-corrected spin waiter，GPU values -5.17 / -4.24，n not reported · commit-1 / cycles difference · compatible with zero within ~2 SE，installed lower bound 1 cycle belongs to model |
+ | empty 2CTA multicast commit minus arrive baseline | commit-2 21.5 cycles difference | leader spin waiter，GPU values 18.72 / 24.28，n not reported · commit-2 / cycles difference · empty commit, no queued MMA，no throughput or payload round trip |
+ | estimated peer minus leader wake | commit-pair-skew 29.93 cycles | peer sends flag to leader shared memory，subtract half 实测 flag RTT，n=1024/card, 30.04 / 29.82 · commit-pair-skew / cycles · symmetric path assumed，experimental |
+--- r06/programming/cuda-cpp/E50024-kernel-bottlenecks-by-measurement.md
++++ r07/programming/cuda-cpp/E50024-kernel-bottlenecks-by-measurement.md
+@@ -32,7 +32,7 @@
+ | 原目标与工作负载 | 观察、约束或失败条件 |
+ | --- | --- |
+ | b200 · cutlass-python-blackwell-gemm-peak-performance | 原 B200 教程分步比较单 tile、TMA、persistent/CLC 与流水；最终百分比属于作者的 problem shape 与库基线。双缓冲要核资源成本 |
+-| b200 · flash-attention-4-blackwell-hardware-imbalance | attention 把 QK、softmax、PV 的异步工作和不同执行单元重叠；warp 分工与 TMEM D 在原架构下分别核，算法级比较回原输入 |
++| b200 · flash-attention-4-blackwell-hardware-imbalance | attention 把 QK、softmax、PV 的异步工作和不同执行单元重叠；记录各架构的 warp 分工及累加器位置。比较算法用相同的 Q/KV 序列长、head 数与 head 维度、dtype、mask 和计时窗口 |
+ | b200 · nvfp4-gemv | GEMV 大权重流式扫过、向量或 scale 可重复使用；按流选 cache policy、对齐 load 宽度与每 CTA 寄存器预算，收益只归原 shape |
+ | blackwell · compute-bound | 将 TMA readiness、tensor issue、非 MMA 工作及 stage 循环分离；sectors、等待和 active-cycle 指标要带原分母与真实工作负载 |
+ | blackwell · cuda-cpp | 把 TMA 每 stage 的预期字节与 arrive 对齐；CTA 中的单发起者发 MMA，alloc/dealloc 则需要规范指定的全 warp 参与 |
+@@ -40,7 +40,7 @@
+ | blackwell · cute-dsl | 按 1/2SM atom 及 A/B 存储位置实例化 tiled MMA。TMA copy 附带 descriptor 和坐标，不可把普通线性偏移当坐标张量 |
+ | blackwell · deepgemm | DeepGEMM 的 Hopper 路径与 SM100 路径在 scale 打包、WGMMA/tcgen05 与 promotion 上不同；该版本 README 要求对 scale 做 TMA 对齐与相应转置 |
+ | blackwell · flash-attention-4 | FA4 让 MMA 与 softmax/epilogue 重叠；阶段工作量、TMEM 周转及 tile 交接依固定 kernel 的调度 |
+-| blackwell · flash-attention-4-warp-specialization-2cta | attention 把 QK、softmax、PV 的异步工作和不同执行单元重叠；warp 分工与 TMEM D 在原架构下分别核，算法级比较回原输入 |
++| blackwell · flash-attention-4-warp-specialization-2cta | attention 把 QK、softmax、PV 的异步工作和不同执行单元重叠；记录各架构的 warp 分工及累加器位置。比较算法用相同的 Q/KV 序列长、head 数与 head 维度、dtype、mask 和计时窗口 |
+ | blackwell · flashmla | MLA 按 dense/sparse、prefill/decode 及 KV 压缩格式选路径。作者例的 FP8 token cache 另含 scale 与位置编码，不能当一块连续 BF16 的 K/V |
+ | blackwell · memory-bound | GEMV 大权重流式扫过、向量或 scale 可重复使用；按流选 cache policy、对齐 load 宽度与每 CTA 寄存器预算，收益只归原 shape |
+ | blackwell · nvfp4-gemm | 原稿的 128 B TMA 对齐过宽。tensor map 对齐按实际 API 的地址、stride、interleave、swizzle 字段；示例 89 的 A/B 类型对齐为 16 B |
+@@ -52,7 +52,7 @@
+ | blackwell-geforce · sm120-nvfp4-decode-gemm-production-pitfalls | 加深 cold-weight GEMV 的预取会增加每 CTA 共享内存。若驻留块减少，单 warp 的延迟收益可被总并发请求数下降抵消 |
+ | blackwell-geforce · sm120-nvfp4-decode-gemm-production-pitfalls | 该例冲突发生在给 MMA 输出端口喂 scale 的标量 LDS；单改 padding/swizzle 可能破坏对齐与 copy layout，应核最终 scalar load |
+ | blackwell-geforce · sm120-rmsnorm-mlp-pdl-pitfalls | 缩小 row chunk 会重复 GEMM 启动与 scheduler 设置；等待未就绪 chunk 的 CTA 还占驻留资源，cache 标志只省部分轮询 |
+-| generic · flash-attention-1-to-4-gpu-evolution | attention 把 QK、softmax、PV 的异步工作和不同执行单元重叠；warp 分工与 TMEM D 在原架构下分别核，算法级比较回原输入 |
++| generic · flash-attention-1-to-4-gpu-evolution | attention 把 QK、softmax、PV 的异步工作和不同执行单元重叠；记录各架构的 warp 分工及累加器位置。比较算法用相同的 Q/KV 序列长、head 数与 head 维度、dtype、mask 和计时窗口 |
+ | generic · hierarchical-reduction-memory-bound | 行规约按 lane/warp/block 分层合并，行长、连续维与最后一次 store 决定加载宽度和 shared 临时空间 |
+ | generic · smem-swizzling-bank-conflicts | shared swizzle 减少给定 lane-to-bank 映射冲突；CTA raster 改变 L2 tile 重用。两者作用层级不同 |
+ | generic · thread-block-cluster | 使用 cluster launch 后 CTA 才能按 rank 访问 peer shared memory；读取前和 peer 退出前分别保证访问已经安全 |
+--- r06/programming/cute-dsl/E70010-normalization-and-reduction-operators.md
++++ r07/programming/cute-dsl/E70010-normalization-and-reduction-operators.md
+@@ -178,7 +178,7 @@
+ 
+ ## 交叉熵的前后向各自消费哪些编译参数
+ 
+-从公开 autograd 调用沿 forward/out、compile 与 kernel 核 logits/target 的 shape、dtype、ignore_index 与 reduction；反向用保存的 lse、target 与上游 dloss。reduce 的均值分母、输入/输出类型和线程/cluster 选择分别回原 wrapper 与构造。
++从公开 autograd 调用沿 forward/out、compile 与 kernel 核 logits/target 的 shape、dtype、ignore_index 与 reduction；反向用保存的 lse、target 与上游 dloss。前向 x 是二维 FP16、BF16 或 FP32，target 是一维 Int32 或 Int64。请求 dx 时它与 x 同 dtype，编译选择两段 FP32 归约。带权 mean 除有效 target 的类别权重之和，无权 mean 除有效行数。[输入与输出约束表](E70010-predicates.tsv) · [前向编译分支](#detail-12) · [相同 logits 的两种 mean](#detail-13) · [单独测过的 softmax 线程与 cluster 选择](#detail-11)
+ 
+ <a id="native-method-topk"></a>
+ 

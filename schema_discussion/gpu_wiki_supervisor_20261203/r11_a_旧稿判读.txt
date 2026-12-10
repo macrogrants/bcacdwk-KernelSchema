@@ -1,0 +1,114 @@
+91,98	SM120 小 M 的 split-K 先看 N 方向 CTA 数；N 已提供足量 tile 时，拆 K 只增 partial workspace、二次 reduce 与依赖边。
+92,99,100,103	CUDA Graph 下对比相同服务配置、prompt 正确性和两种顺序的 TPOT；冷算子、中间 fallback 或历史基线的胜负不能替代这项检验。
+93	原 NVFP4 循环每步处理两个 m16n8k64，各 K 分片必须整除 128；挑 split 数时先核 K/S。
+94,101	档案中这版二进制直接读 CUTLASS-swizzled SF_B；沿用旧 scale 转换可错，即便 packed B 本身未变。
+95	把 split-K partial workspace 的申请移出 graph capture/replay 热段，并按存活期复用。
+96,102	C1 外面新包 custom op 会改变图节点和编译边界。即使内部仍调 CUTLASS，也需复查逐 prompt 输出。
+97	Split-K 按 K 分片并合并 partial；Stream-K 调度同样可能担负 partial 协调，叠加时核额外流量与同步。
+104	历史 b12x tactic 对 M bucket 敏感；仅按 N/K 的 dispatch 无法保证 symbolic M 的其余桶适用。
+105,106	加深 cold-weight GEMV 的预取会增加每 CTA 共享内存。若驻留块减少，单 warp 的延迟收益可被总并发请求数下降抵消。
+107	该例冲突发生在给 MMA 输出端口喂 scale 的标量 LDS；单改 padding/swizzle 可能破坏对齐与 copy layout，应核最终 scalar load。
+108,109	PDL 可提前启动消费者。读 input_fp4/input_sf 前需等生产完成；只有整 A 一个信号时，可消费的粒度也是整 A。
+110,111,114	该 fused/PDL 试验的 kernel、component 与端到端 TTFT 使用不同窗口；次序翻转或较差的组件路径都须单独保留。
+112,113	缩小 row chunk 会重复 GEMM 启动与 scheduler 设置；等待未就绪 chunk 的 CTA 还占驻留资源，cache 标志只省部分轮询。
+115	SM120 项目的 vendored flash_attn.cute 调用私有 CuTe API。旧 cutlass-dsl 4.4.2 上导入失败，依赖必须与 vendored revision 配对。
+116,127	bf16 每元素 2 B，每线程 128-bit cp.async 要 8 个连续元素；共享目标的每行起址也须满足 16 B 对齐。
+117,118,141	原 4.4.2 TMA pipeline 的 producer_acquire 会 elect 并登记事务，TMA 完成记入 full barrier；额外 warp 到达或绕开完整参与组，均可使 consumer 等不到正确 phase。
+119	原小 tile 的串行状态依赖限制可重叠工作；warp-specialized TMA 版本正确但端到端变慢。
+120	4096 个元素由 96 个 consumer 以整除切分会漏写或重复。修改线程映射须显式处理余数。
+121,122	该 GDN 的 V 直接标量 global 读取输给 cp.async staging；去掉 STS.U16 后仍有 LDS.U16、LDS.64 与打包操作。
+123,124	衰减对 t 可分，能消去一块 K scratch；转置 sK 还需与 LDSM atom 的取向及 128-bit 对齐匹配。
+125,126	用共享 FP32 state MMA 或 pair-V 减少部分 FFMA 并未改善该题总时长；后者在约 198 regs/thread 时压低驻留。
+128	原输出 accumulator 的静态 stride 限制 64/128-bit CopyUniversalOp；较窄 32-bit 版本编过并通过该形状。
+129,130,134	GDN 验收含重算 preprocess 和 final state。仅输出正确、复用预处理缓存或只胜 fast-path 基线的记录不能通过完整合同。
+131	同一 launcher 条件切换 Bx2/Bx4 copy atom 改变静态分区；非尾块通过而 T 尾部失败，须把尾块加入参考比较。
+132,133	该 cache-policy 改动分别出现错误输出、正确但变慢；原报告 replay 也拉长 K1，因此绝对延迟另取同负载独立计时。
+135	原 q_norm/k_norm 取 B,H,T,K 布局以便 (T,K) 切片保持连续，夹入 H 模会改变 stride。
+136,169	原 cute.compile warm callable 的 Constexpr 已内嵌。调用端只传运行时张量/标量，避免后续实参错位。
+137,138,139	只把逻辑搬到 @cute.jit helper 没有缩短 live range；v 外层循环使 ptxas 提前载入 32+32 个量，长寿命迭代器还可引发 spill。
+140	原 fusion 需要 acc_qS 穿过 Neumann solve。寄存器保留这组值可去掉中间 GMEM 往返。
+142,159	原 RTX PRO 5000 / SM120 的 attention 快路不可借用 SM100 的 TMEM/tcgen05 选择；须核实际 backend 的 SM120 dispatch 与头维支持。
+143,153	get_value 的 MLIR 入口要求 coordinate、component 和底层 raw_value。数值 wrapper 自身不能直接替代 raw Value。
+144,150,151	原 streaming GDN 中每 CTA 的 V tile 加宽、跨 warp 拆 K、提高 L1 命中率各改变资源和重用；以同一输出和 wall clock 复核。
+145,146,147	DLPack bridge 需传可信对齐；recast_tensor 只改 Numeric dtype；.cg 异步拷贝的 16 B 形式不能靠缩成 8 B 满足对齐。
+148,149	4.4.2 的 load cache/eviction 组合由 verifier 核；CopyOp 是基类，按 G2S 或 bulk S2G 选择具体 atom。
+152	原手写 TMA mbarrier 核挂起。按初始化期望到达、expect_tx 字节、完成与翻转 phase 逐项重建。
+154,156,157,158	原 SM120 NVFP4 多 tile 测试暴露单 tile 遮住的错误。recast 与 stage 指针随动态迭代更新，ldmatrix 所见 stride 和同 stage 完成须独立检查。
+155	该历史 scale atom 的 512 B staging 中有效数据仅 64 B。是该 layout 的占用，重新排布须保持 MMA 的 scale lane 映射。
+160,161,162,163	原 MoE 直方图低重复率时 warp-aggregated atomic 省不掉跨 warp 冲突；大键集 sorting 和细分 warp 同时改变指令数、分支和占用。
+164	该 SM120 报告的 L1/TEX 总 sector 命中还含 shared 路径；判断 global/TMA 绕过 L1 应按空间拆分指标。
+165,166,167,168	4.4.2 现场 @cute.struct 注解需实际 DSL type；host class、迟求值注解与动态 ceil_div 的常量形参分别走不同前端路径。
+251,284,296,311,337,347,351,372,373,374,375,500-511,523,588,615,618,643-649,815	原段中具体 kernel、示例或迁移目标为其他 DSL；其已独立核实的 CUDA/PTX 事实另回对应规范或实物。
+252,259,262,273,279,281,312-315,320,322,324,339,341-343,346,349,350,352	社区综述、未实施方案或框架系统结果；不据其速度、路线图或部署描述推断指定 kernel 的接口或设备时延。
+253,256,319	CTA grid 映射到物理 SM 由设备调度，warp 内 divergent path 及 block 资源影响可用并发；设备上限归原卡页。
+254,255,258,260,261	从 workload 的读写字节、访问方向与 tile 重用估算候选优化，再按 reference 校验输出；整模型的效益仍需原服务范围。
+257,286,287,288,295,330,332-336	WMMA 的片段接口、mma.sync 的 lane fragment、wgmma 的四 warp 参与及 tcgen05 的 TMEM D 是不同世代合同；PTX 到 SASS 的细节用版本化构建核。
+263-265	原 SM120 NVFP4 decode 与 RMSNorm/MLP 比较将 split-K、workspace 或 PDL 的组件计时再接同配置 graph replay、prompt 精度和服务延迟。逐失败条件见 91–114。
+266-272	原 SM120 的 CuTe DSL attention、GDN、MoE、NVFP4 案例需以项目版本、输出/最终状态和尾块为验收条件；对应具体失败与修复在 115–169。
+275	旧稿将 K96 限成仅 2CTA。CuTe 两种 CTA 组均有 K96 traits 且本地两个组都发出机器指令；规范/实际运行分层见 target 争议。
+276,282,283,285	沿原卡/原 kernel 读部署、架构推算或 tensor active/MFU 的分母；推算和应用指标只在其原范围使用。
+277,297-300,306	原 B200 教程分步比较单 tile、TMA、persistent/CLC 与流水；最终百分比属于作者的 problem shape 与库基线。双缓冲要核资源成本。
+278,289-291,316	attention 把 QK、softmax、PV 的异步工作和不同执行单元重叠；warp 分工与 TMEM D 在原架构下分别核，算法级比较回原输入。
+280,294	单 token GDN decode 与成块 prefill 的状态依赖和有效矩阵规模不同。分开核 tile 并验证最终 state。
+292,303,309,366	FP4 payload、scale 表示和物理 scale layout 分列。UE8M0/32 与 UE4M3/16 依 MMA kind 配对；用独立解包参考核结果。
+293,360	toolkit、CUTLASS release、PTX ISA 与目标 arch 各有独立门禁；编译/运行以对应版本同一模块为准。
+301	历史 B200 MXFP8 quant 的输出含 payload 和 scale，重排后的写流量与读带宽必须同窗口比较。
+302,304,307,308,310,354,357,358,368	把 tile 的 load、MMA、TMEM drain 分到不同角色，满/空 stage 别混；可按同版 helper、atom、pipeline 的实际签名回查。
+305	在 cluster 内用 TMA multicast 共享读入的 tile；2SM MMA 另要求一对 CTA 按组协作，multicast mask 与 MMA group 分别核。
+317,318	FlashInfer 的 JIT 生成/外部 cubin 加载是不同后端；记录 target、数据布局、最终选择函数及缓存的模块版本。
+321,371	行规约按 lane/warp/block 分层合并，行长、连续维与最后一次 store 决定加载宽度和 shared 临时空间。
+323	低精度输入不决定每一步 accumulator 舍入。以输入可判别的累积变化和最终 dtype 回读区分周期性 promotion。
+325-329,338	诊断资料交 R11B 核 NCU 原版本、报告、launch 和分母；复放窗口与端到端时间分开。
+331	异步 copy 的发起、提交、完成与其他线程的可见性分开；barrier、fence、wait 各自有参与范围。
+340,345	每块的寄存器、共享 stage 与最大驻留 CTA 共同限制 occupancy；调整 stage 深度后查 ptxas 资源与真实 launch。
+344,348	shared swizzle 减少给定 lane-to-bank 映射冲突；CTA raster 改变 L2 tile 重用。两者作用层级不同。
+353,377	SM90 中可由不同 warpgroup 负责 TMA 与 WGMMA，交接依赖 mbarrier 与组等待。与 SM100 的单发起者 MMA 分开。
+355	融合 GEMM/AllReduce 时需在跨设备消费每个输出片段前保证其完成与对等可见。
+356	DSL inline PTX 要声明结果/输入寄存器约束与副作用，并在编译出的 PTX 和同模块机器码核形态。
+359,362,365	从 atom、tiled operation、collective 到 kernel 逐级核类型与 tile。CuTe layout 的 shape/stride 将逻辑坐标映到数据位置。
+361	implicit GEMM 卷积由 iterator 将输出位置、filter 位置映到输入坐标；stride/padding/dilation 与 fprop/dgrad/wgrad 决定映射。
+363,369,370	epilogue 的 bias、activation 或量化通过组合的访客/算子执行；融合需保证布局、输出 dtype 与 reference 的舍入一致。
+364	MLA decode 与 FMHA prefill 在 KV 表示、heads 和调度上不同，按实际 operator 入口选择。
+367	固定 grid 的 persistent worker 可循环领 tile；静态步进和 CLC 动态取消/领取的终止条件不同。
+376	SM90 侧 TMA 与 WGMMA 的生产消费要分别核 transaction、warpgroup commit/wait 和最后一次 output store。
+512-515	SM120 原 GDN 将可证明的 16 B 对齐传给 DLPack 后采用 .cg 的 128-bit G2S；测量只归原 FP32 state 的流式 decode。
+516-519	原 SM120 MoE 数据准备按 token/expert 的本地直方图与 merge 切分。低重复率下 warp 内聚合原子没有消掉跨 warp 的冲突。
+520,521,574,621,624,625,723-730	NVF4 与 MXF4 都能用 E2M1 payload；scale 每组的长度、UE8M0/UE4M3 表示与 global scale 分别随 kind/格式核。旧稿的一律转 UE8M0 说法由厂商表和示例 89 收窄。
+522,669-673,679-684,733-738	CLC worker 先执行自己的 work tile，再处理被取消的未启动 cluster；终止由 cancel 结果决定。MoE 不均衡和末波会改变可节省的空闲。
+524,525,717-722,731,732	融合让后续操作在 accumulator drain 时消费结果，节省中间 global round trip；分片完成、跨设备同步和新增寄存器需分别核。
+526,565-573,629-633	MLA 按 dense/sparse、prefill/decode 及 KV 压缩格式选路径。作者例的 FP8 token cache 另含 scale 与位置编码，不能当一块连续 BF16 的 K/V。
+527,528,532,641,782-788	Hopper 的 TMA/WGMMA 与 Blackwell 的 TMA/UMMA/TMEM epilogue 分工不同；哪个 warp 发起，哪个 warp 等待和回写，依具体 schedule。
+529	PDL 是 producer/consumer kernel 间依赖的启动机制；在消费区域前放置设备端依赖等待。
+530,531,640,650-656,691-695,711-716	TMEM 容纳 accumulator；CUDA ALU 使用前要从 TMEM 读到寄存器。双缓冲须让前一块完成 drain 才覆盖，还要为两块各留足列。
+533-536	原 sparse decode 遇到离散 KV token，gather4 合并四个坐标。性能表区分原卡与工作负载；实际合法的坐标、完成机制见对应 PTX。
+537,305	两 CTA 组成配对组，同一 MMA group/资源释放需按两边 warp 的参与合同核；TMA 复制的去向另由 cluster mask 指定。
+538-549,674-678,701-704,749-753,775-781	GEMV 大权重流式扫过、向量或 scale 可重复使用；按流选 cache policy、对齐 load 宽度与每 CTA 寄存器预算，收益只归原 shape。
+550-558,575-579	DeepGEMM 的 Hopper 路径与 SM100 路径在 scale 打包、WGMMA/tcgen05 与 promotion 上不同；固定版本 README 要求对 scale 做 TMA 对齐与相应转置。
+559-564	FA4 让 MMA 与 softmax/epilogue 重叠；阶段工作量、TMEM 周转及 tile 交接依固定 kernel 的调度。
+580-587,589,600-603	两个 expert projection 共享输入 X，可同时计算 gate、up 后做 activation×up；输入 tile 复用须保住两组 accumulator、路由与输出的对应关系。
+590-599	Gated DeltaNet 用上一个 token 状态更新当前状态；chunk prefill 可把块内工作变为矩阵运算，decode 仍要返回正确最终状态。
+604-611	分组 GEMM 的 M 按 expert 变，host 或 device scheduler 用组边界把全局 tile id 还原为 expert 与局部 tile；动态小组和 tail 影响利用率。排名/评测漏洞归测试边界。
+612-614,616,617,619	NSA 的压缩、选择和局部 sliding-window 是不同的数据通路；块选取引入 metadata 和合并代价，论文速度只归原模型与输入。
+620	原稿的 128 B TMA 对齐过宽。tensor map 对齐按实际 API 的地址、stride、interleave、swizzle 字段；示例 89 的 A/B 类型对齐为 16 B。
+622,626,637,642	榜单、源码导航、编译时间宣传各保留原题与版本；独立可写的输入/布局/编译合同由锁定实现和同构建产物给出。
+623,627,628	原 SM100 NVFP4 使用 ptr-array warp-specialized schedule，stage 中分别存 A/B 与 SFA/SFB；SM103 的输入和运行检查回各自 collective。
+634-636	把 TMA 每 stage 的预期字节与 arrive 对齐；CTA 中的单发起者发 MMA，alloc/dealloc 则需要规范指定的全 warp 参与。
+638,639	按 1/2SM atom 及 A/B 存储位置实例化 tiled MMA。TMA copy 附带 descriptor 和坐标，不可把普通线性偏移当坐标张量。
+657-663	从 WGMMA 迁移至 tcgen05 需把 D 改用 TMEM 并重做读回和 group 完成协议。swizzle、单次 M/N/K 必须按 descriptor 与 variant 核，无统一 128 B 规则。
+664-668,685-690	将 TMA readiness、tensor issue、非 MMA 工作及 stage 循环分离；sectors、等待和 active-cycle 指标要带原分母与真实工作负载。
+696-700,769-774	最后一波 tile 数不满可产生 SM 空闲。修改 raster、grouping 或细分 K 同时会改变 L2 重用、reduce 和调度开销。
+705-710	切分工作提升并行度但引入中间状态与合并。调 tile 前先查相邻 lane 的地址和 transaction，按原逻辑字节核带宽。
+739-741	两个工作组交错 MMA 与 epilogue/访存；只有前一份结果完成且下一块可领时才能重叠。
+742-748	多级共享环用 stage index 与 parity 回收；增 stage 增加每 CTA 占用，必须给尾轮 drain 留出正确的 full/empty 状态。
+754-761	software exp 通过 range reduction 后用 FMA 多项式近似并重建指数；需与 exp2 参考核误差。SFU 需求、数据类型及负载决定原 B200/B300 可比性。
+762-768	swizzle 要同时符合 TMA descriptor、SMEM tile 布局与 consumer 的地址约定。历史“Blackwell 一律 128 B”按具体 opcode、形状和 swizzle 修正。
+789,790	异步 global→shared 可省中转寄存器，双缓冲消费前仍须等待对应 group 并同步参与线程。
+791,792	stream 的 L2 access policy window 区分 reuse 与 streaming；命中比例和窗口字节受实际 set-aside 与竞争限制。
+793-803	技术表按部署卡与 CC 交 R10/R11B。FP64 比例、最大 blocks、warpgroup 粒度和工具 section 各按原版查，不按 CC 把不同产品的规格统一。
+804-806	使用 cluster launch 后 CTA 才能按 rank 访问 peer shared memory；读取前和 peer 退出前分别保证访问已经安全。
+807-810	原 H800 FP8 MLA 的 DSM crossover 让两 CTA 各自解量化一部分 token，再把半块供 peer 消费；多出的同步与单 CTA 版本分开比较。
+811-814,826-828	SM90 TMA producer 与 WGMMA consumer 以 mbarrier 协调，WGMMA 的一个 warpgroup 为 128 线程；寄存器重分配依角色。
+816-819	Hopper persistent/Seesaw 用两组错开 QK、softmax 和 PV 以填补 pipeline 空隙；具体有效性依寄存器、原 KV shape 与 warmup。
+820-822	Split-KV 先按 KV 段产生 partial_O 与 log-sum-exp，再按每段归一化权重合并。分得太细会增 combine。
+823,824	TMA load 的主机 descriptor 限定形状与 strides。epilogue 的 shared→global store 使用单独的提交/完成协议，重用源 buffer 前要等待。
+825	FP8/16 转换的 lane packing 与舍入模式决定结果；以实际 emit 的 cvt 选项和输入顺序核，跨版本自动向量化需实物。

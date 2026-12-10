@@ -1,0 +1,42 @@
+designs:
+  root:
+    method: A metadata launch orders requests, then one fused compute CTA solves each request/head and writes output, checkpoints and final state
+    workload: Engine-selected SM103 BF16 calls with at least 32 tokens and aligned direct beta or a padded engine buffer
+  prepare_chain:
+    method: Preparation publishes chunk factors and vectors, then chain CTAs independently carry state and write the requested outputs
+    workload: Calls on the false side of the occupancy/cadence engine test, including legal sequences shorter than 32 total tokens
+changes:
+  beta_tma:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Schedule
+        - DESIGN.Tile_pipeline::MAIN.PREP
+    workload: Engine calls with head count not divisible by eight
+    details:
+      - Both entries first pack noncontiguous or unaligned beta. Engine binds beta directly at heads%8==0 and total>=16, otherwise zero-pads to [1,max(total,16),ceil(heads/8)*8]. Of the declared head counts only 12 needs padding after the 32-token check.
+      - prepare_chain directly binds normalized pair-packed beta. With 12 heads the 432-byte box exceeds the 256-byte raw_beta slot and needs its 640-byte layout gap.
+  request_order:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Decomposition
+        - DESIGN.Work_schedule::ORDER
+    workload: Internal metadata entry with sort_by_length disabled
+    details: Sort descending by request length and break ties by request index when enabled, otherwise emit identity order. Engine passes 1. The chain computes natural order directly and consumes no metadata order. Engine discards chunk prefixes/mapping.
+  state_pool:
+    type: parameter
+    baselines:
+      root: DESIGN.Work_schedule::MAIN.Mapping
+    workload: Internal engine ABI calls with use_state_indices enabled
+    details:
+      - The bound engine uses r*stride(0) and requires exactly requests*heads*128*128 elements and stride(0)=heads*128*128. Indirect slots use one int32 ID/request and equally sized initial/final pools, contiguous slot interiors and 16-byte aligned bases and slot strides.
+      - Only engine reads the indirect ID. The chain uses seq_idx directly. The public entry binds initial_state in place, use_initial_state=store_final_state=1 and a one-element indices placeholder.
+code_selects:
+  - details:
+      - Let P=requests*heads, S=runtime SM count. Choose engine if cadence%32==0 and (2*P>S or (3*P>S and total<=4096 and cadence==0)). Otherwise submit prepare then chain. For declared positive cadence the engine condition reduces to 2*P>S.
+      - After engine selection EncodeBetaTma rejects total<32, including the padded workspace path. There is no retry through prepare_chain. The prepare descriptor has no 32-token lower bound.
+coverage:
+  - details:
+      - The two when domains are disjoint. Contract-valid short inputs satisfying the engine test match neither node. Cases 0/1/2 imply engine and 4/5/8 imply prepare_chain for 48<SMs<192. Samples do not bind launches or establish coverage of the 12-head padded engine path.
+      - Engine's tape loads have no live consumer with STORE_BACKWARD_TAPE=0. The checkpoint scratch, idle helper roles and initialized-only barriers provide no alternative checkpoint pipeline.

@@ -1,0 +1,157 @@
+# SM80 gemm · 操作数、布局与 tile 的绑定（25）
+
+从报错或反汇编对应的模板名查本实例。寄存器类型表示源接口，布局描述逻辑映射，静态配置与运行时实际选择各有不同的证据。
+
+<a id="binding-cf6335e377c07d73"></a> `SM80_Device_Herk_cf32h_cf32n_l_tensor_op_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 行主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_f32_sm80.cu，140 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_f32_sm80.cu#L140-L145)
+
+<a id="binding-ccdec7c7c8a00039"></a> `SM80_Device_Herk_cf32h_cf32n_l_tensor_op_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 行主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_f32_sm80.cu，140 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_f32_sm80.cu#L140-L145)
+
+<a id="binding-738f5ec4ebda614b"></a> `SM80_Device_Herk_cf32h_cf32n_u_tensor_op_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 行主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_f32_sm80.cu，181 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_f32_sm80.cu#L181-L186)
+
+<a id="binding-78c512a235c9b1b9"></a> `SM80_Device_Herk_cf32h_cf32n_u_tensor_op_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 行主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_f32_sm80.cu，181 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_f32_sm80.cu#L181-L186)
+
+<a id="binding-490e7ec21678cbd6"></a> `SM80_Device_Herk_cf32n_cf32n_l_tensor_op_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 列主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_f32_sm80.cu，57 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_f32_sm80.cu#L57-L62)
+
+<a id="binding-58e46341082f7713"></a> `SM80_Device_Herk_cf32n_cf32n_l_tensor_op_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 列主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_f32_sm80.cu，57 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_f32_sm80.cu#L57-L62)
+
+<a id="binding-cffa4b97b4e6891d"></a> `SM80_Device_Herk_cf32n_cf32n_u_tensor_op_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 列主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_f32_sm80.cu，99 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_f32_sm80.cu#L99-L104)
+
+<a id="binding-f4c310b8a0448e3e"></a> `SM80_Device_Herk_cf32n_cf32n_u_tensor_op_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 列主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_f32_sm80.cu，99 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_f32_sm80.cu#L99-L104)
+
+<a id="binding-04097fdbf0c73ba4"></a> `SM80_Device_Herk_cf32h_cf32n_l_tensor_op_fast_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 行主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu，140 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu#L140-L145)
+
+<a id="binding-73fdede334503994"></a> `SM80_Device_Herk_cf32h_cf32n_l_tensor_op_fast_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 行主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu，140 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu#L140-L145)
+
+<a id="binding-88ec58cb853dae84"></a> `SM80_Device_Herk_cf32h_cf32n_u_tensor_op_fast_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 行主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu，181 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu#L181-L186)
+
+<a id="binding-87cf54c8b59e3ec3"></a> `SM80_Device_Herk_cf32h_cf32n_u_tensor_op_fast_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 行主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu，181 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu#L181-L186)
+
+<a id="binding-ef7ed6b782ee7dc7"></a> `SM80_Device_Herk_cf32n_cf32n_l_tensor_op_fast_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 列主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu，57 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu#L57-L62)
+
+<a id="binding-70675d663e53ca7f"></a> `SM80_Device_Herk_cf32n_cf32n_l_tensor_op_fast_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 列主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu，57 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu#L57-L62)
+
+<a id="binding-f68d91e7a2d9b63d"></a> `SM80_Device_Herk_cf32n_cf32n_u_tensor_op_fast_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 列主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu，99 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu#L99-L104)
+
+<a id="binding-3d991cb561fd6b61"></a> `SM80_Device_Herk_cf32n_cf32n_u_tensor_op_fast_f32 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<float>`；累加元素采用 `complex<float>`；C 元素采用 `complex<float>`；A 的存储布局采用 列主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu，99 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/herk_cf32h_cf32n_tensor_op_fast_f32_sm80.cu#L99-L104)
+
+<a id="binding-ed2b97fc31838b42"></a> `SM80_Device_Herk_cf64h_cf64n_l_tensor_op_f64 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<double>`；累加元素采用 `complex<double>`；C 元素采用 `complex<double>`；A 的存储布局采用 行主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf64h_cf64n_tensor_op_f64_sm80.cu，137 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/herk_cf64h_cf64n_tensor_op_f64_sm80.cu#L137-L142)
+
+<a id="binding-58ff1bc13dcc1387"></a> `SM80_Device_Herk_cf64h_cf64n_l_tensor_op_f64 / 64x64x16_32x32x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<double>`；累加元素采用 `complex<double>`；C 元素采用 `complex<double>`；A 的存储布局采用 行主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf64h_cf64n_tensor_op_f64_sm80.cu，137 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/herk_cf64h_cf64n_tensor_op_f64_sm80.cu#L137-L142)
+
+<a id="binding-b3c1fb1671ab7e7b"></a> `SM80_Device_Herk_cf64n_cf64n_l_tensor_op_f64 / 32x32x16_16x16x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<double>`；累加元素采用 `complex<double>`；C 元素采用 `complex<double>`；A 的存储布局采用 列主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf64h_cf64n_tensor_op_f64_sm80.cu，55 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/herk_cf64h_cf64n_tensor_op_f64_sm80.cu#L55-L60)
+
+<a id="binding-f9259b9605365b80"></a> `SM80_Device_Herk_cf64n_cf64n_l_tensor_op_f64 / 32x32x16_16x16x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<double>`；累加元素采用 `complex<double>`；C 元素采用 `complex<double>`；A 的存储布局采用 列主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf64h_cf64n_tensor_op_f64_sm80.cu，55 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/herk_cf64h_cf64n_tensor_op_f64_sm80.cu#L55-L60)
+
+<a id="binding-9658e3330d450b4e"></a> `SM80_Device_Herk_cf64n_cf64n_u_tensor_op_f64 / 32x32x16_16x16x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<double>`；累加元素采用 `complex<double>`；C 元素采用 `complex<double>`；A 的存储布局采用 列主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf64h_cf64n_tensor_op_f64_sm80.cu，96 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/herk_cf64h_cf64n_tensor_op_f64_sm80.cu#L96-L101)
+
+<a id="binding-0cdc208b1d07e3bb"></a> `SM80_Device_Herk_cf64n_cf64n_u_tensor_op_f64 / 32x32x16_16x16x16`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。A 元素采用 `complex<double>`；累加元素采用 `complex<double>`；C 元素采用 `complex<double>`；A 的存储布局采用 列主序；C 的存储布局采用 列主序。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [herk_cf64h_cf64n_tensor_op_f64_sm80.cu，96 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/herk_cf64h_cf64n_tensor_op_f64_sm80.cu#L96-L101)
+
+<a id="binding-948c2b6255502376"></a> `SM80_Device_Rank2KGroupedScheduler_p128_t128_l / 64x64x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 64×64×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，69 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L69)
+
+<a id="binding-390db61bc038e1eb"></a> `SM80_Device_Rank2KGroupedScheduler_p128_t128_l / 64x64x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 64×64×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，69 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L69)
+
+<a id="binding-08a400c1e71d8b80"></a> `SM80_Device_Rank2KGroupedScheduler_p128_t128_u / 64x64x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 64×64×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，88 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L88)
+
+<a id="binding-f2ad9ef25b326f72"></a> `SM80_Device_Rank2KGroupedScheduler_p128_t128_u / 64x64x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 64×64×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，88 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L88)
+
+<a id="binding-0b5872ed10e11df1"></a> `SM80_Device_Rank2KGroupedScheduler_p256_t128_l / 64x64x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 64×64×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，126 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L126)
+
+<a id="binding-6e04c3ba1d5a9fd7"></a> `SM80_Device_Rank2KGroupedScheduler_p256_t128_l / 64x64x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 64×64×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，126 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L126)
+
+<a id="binding-e235660735dee8e1"></a> `SM80_Device_Rank2KGroupedScheduler_p256_t256_l / 32x64x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 32×64×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，189 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L189)
+
+<a id="binding-edae294d79c300e8"></a> `SM80_Device_Rank2KGroupedScheduler_p256_t256_l / 32x64x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 32×64×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，189 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L189)
+
+<a id="binding-d747454ff4a02385"></a> `SM80_Device_Rank2KGroupedScheduler_p256_t256_l / 64x32x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 64×32×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，145 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L145)
+
+<a id="binding-7a5606f8e4859127"></a> `SM80_Device_Rank2KGroupedScheduler_p256_t256_l / 64x32x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 64×32×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，145 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L145)
+
+<a id="binding-cb7c6bc747bfeb97"></a> `SM80_Device_Rank2KGroupedScheduler_p256_t256_l / 64x64x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 64×64×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，107 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L107)
+
+<a id="binding-9c2f42cd0fdbb528"></a> `SM80_Device_Rank2KGroupedScheduler_p256_t256_l / 64x64x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 64×64×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，107 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L107)
+
+<a id="binding-8b377b613c2f0171"></a> `SM80_Device_Rank2KGroupedScheduler_p256_t256_u / 32x64x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 32×64×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，211 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L211)
+
+<a id="binding-05bf62ae4f64fa43"></a> `SM80_Device_Rank2KGroupedScheduler_p256_t256_u / 32x64x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 32×64×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，211 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L211)
+
+<a id="binding-0778a4404c33f754"></a> `SM80_Device_Rank2KGroupedScheduler_p256_t256_u / 64x32x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 64×32×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，167 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L167)
+
+<a id="binding-d36ab93e1ef4270b"></a> `SM80_Device_Rank2KGroupedScheduler_p256_t256_u / 64x32x32`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。CTA tile采用 64×32×32。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [rank_2k_grouped_scheduler_sm80.cu，167 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/rank_2k_grouped_scheduler_sm80.cu#L167)
+
+<a id="binding-3f4a2c62a961fc15"></a> `SM80_Device_Gemm_cf32n_cf32t_cf32t_simt_cf32 / 128x128x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_nt_sm80.cu，112 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_cgemm_nt_sm80.cu#L112)
+
+<a id="binding-8b1b839869a6c4d8"></a> `SM80_Device_Gemm_cf32n_cf32t_cf32t_simt_cf32 / 128x128x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_nt_sm80.cu，112 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_cgemm_nt_sm80.cu#L112)
+
+<a id="binding-e1159d9d5bacdcc3"></a> `SM80_Device_Gemm_cf32n_cf32t_cf32t_simt_cf32 / 128x128x8_64x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_nt_sm80.cu，204 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_cgemm_nt_sm80.cu#L204)
+
+<a id="binding-6f6b372bee72360c"></a> `SM80_Device_Gemm_cf32n_cf32t_cf32t_simt_cf32 / 128x128x8_64x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_nt_sm80.cu，204 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_cgemm_nt_sm80.cu#L204)
+
+<a id="binding-8e2671d257fa7f6c"></a> `SM80_Device_Gemm_cf32n_cf32t_cf32t_simt_cf32 / 128x256x8_64x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_nt_sm80.cu，233 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_cgemm_nt_sm80.cu#L233)
+
+<a id="binding-579421e08d822f0d"></a> `SM80_Device_Gemm_cf32n_cf32t_cf32t_simt_cf32 / 128x256x8_64x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_nt_sm80.cu，233 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_cgemm_nt_sm80.cu#L233)
+
+<a id="binding-5ca5faa2a61386cf"></a> `SM80_Device_Gemm_cf32n_cf32t_cf32t_simt_cf32 / 128x64x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_nt_sm80.cu，174 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_cgemm_nt_sm80.cu#L174)
+
+<a id="binding-9d4dc510c76901a7"></a> `SM80_Device_Gemm_cf32n_cf32t_cf32t_simt_cf32 / 128x64x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_nt_sm80.cu，174 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_cgemm_nt_sm80.cu#L174)
+
+<a id="binding-f7fa5d93e57a843c"></a> `SM80_Device_Gemm_cf32n_cf32t_cf32t_simt_cf32 / 32x64x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_nt_sm80.cu，54 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_cgemm_nt_sm80.cu#L54)
+
+<a id="binding-73efb8594dd067c4"></a> `SM80_Device_Gemm_cf32n_cf32t_cf32t_simt_cf32 / 32x64x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_nt_sm80.cu，54 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_cgemm_nt_sm80.cu#L54)
+
+<a id="binding-4af90d3a7cd22853"></a> `SM80_Device_Gemm_cf32n_cf32t_cf32t_simt_cf32 / 64x128x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_nt_sm80.cu，143 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_cgemm_nt_sm80.cu#L143)
+
+<a id="binding-fadceb9bf3632956"></a> `SM80_Device_Gemm_cf32n_cf32t_cf32t_simt_cf32 / 64x128x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_nt_sm80.cu，143 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_cgemm_nt_sm80.cu#L143)
+
+<a id="binding-e2e05284d0a921f8"></a> `SM80_Device_Gemm_cf32n_cf32t_cf32t_simt_cf32 / 64x64x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_nt_sm80.cu，83 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_cgemm_nt_sm80.cu#L83)
+
+<a id="binding-1b6387b49c76539e"></a> `SM80_Device_Gemm_cf32n_cf32t_cf32t_simt_cf32 / 64x64x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_nt_sm80.cu，83 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_cgemm_nt_sm80.cu#L83)
+
+<a id="binding-78a7810dfa55c6ce"></a> `SM80_Device_Gemm_cf32t_cf32n_cf32t_simt_cf32 / 128x128x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_tn_sm80.cu，116 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_cgemm_tn_sm80.cu#L116)
+
+<a id="binding-3449177fa82a082c"></a> `SM80_Device_Gemm_cf32t_cf32n_cf32t_simt_cf32 / 128x128x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_tn_sm80.cu，116 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_cgemm_tn_sm80.cu#L116)
+
+<a id="binding-d258484e27327f40"></a> `SM80_Device_Gemm_cf32t_cf32n_cf32t_simt_cf32 / 128x128x8_64x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_tn_sm80.cu，207 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_cgemm_tn_sm80.cu#L207)
+
+<a id="binding-52d4217a9a39d480"></a> `SM80_Device_Gemm_cf32t_cf32n_cf32t_simt_cf32 / 128x128x8_64x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_tn_sm80.cu，207 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_cgemm_tn_sm80.cu#L207)
+
+<a id="binding-df9e73250fa1a5cb"></a> `SM80_Device_Gemm_cf32t_cf32n_cf32t_simt_cf32 / 128x256x8_64x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_tn_sm80.cu，236 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_cgemm_tn_sm80.cu#L236)
+
+<a id="binding-c366f9b1e8574ac6"></a> `SM80_Device_Gemm_cf32t_cf32n_cf32t_simt_cf32 / 128x256x8_64x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_tn_sm80.cu，236 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_cgemm_tn_sm80.cu#L236)
+
+<a id="binding-e1315dc11b6053b3"></a> `SM80_Device_Gemm_cf32t_cf32n_cf32t_simt_cf32 / 128x64x8_64x32x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_tn_sm80.cu，176 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_cgemm_tn_sm80.cu#L176)
+
+<a id="binding-ec358c2672e03495"></a> `SM80_Device_Gemm_cf32t_cf32n_cf32t_simt_cf32 / 128x64x8_64x32x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_tn_sm80.cu，176 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_cgemm_tn_sm80.cu#L176)
+
+<a id="binding-6808043aba09238e"></a> `SM80_Device_Gemm_cf32t_cf32n_cf32t_simt_cf32 / 32x64x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_tn_sm80.cu，56 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_cgemm_tn_sm80.cu#L56)
+
+<a id="binding-6a526831a7f4e1a2"></a> `SM80_Device_Gemm_cf32t_cf32n_cf32t_simt_cf32 / 32x64x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_tn_sm80.cu，56 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_cgemm_tn_sm80.cu#L56)
+
+<a id="binding-a49b71896b011fb7"></a> `SM80_Device_Gemm_cf32t_cf32n_cf32t_simt_cf32 / 64x128x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_tn_sm80.cu，145 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_cgemm_tn_sm80.cu#L145)
+
+<a id="binding-df94aa88ad7b0442"></a> `SM80_Device_Gemm_cf32t_cf32n_cf32t_simt_cf32 / 64x128x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_tn_sm80.cu，145 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_cgemm_tn_sm80.cu#L145)
+
+<a id="binding-9fb613f6bc3428a0"></a> `SM80_Device_Gemm_cf32t_cf32n_cf32t_simt_cf32 / 64x64x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_tn_sm80.cu，85 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_cgemm_tn_sm80.cu#L85)
+
+<a id="binding-a1e9e56dfddb665b"></a> `SM80_Device_Gemm_cf32t_cf32n_cf32t_simt_cf32 / 64x64x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_cgemm_tn_sm80.cu，85 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_cgemm_tn_sm80.cu#L85)
+
+<a id="binding-b1571df89d9b387d"></a> `SM80_Device_Gemm_f32an_f32at_f32at_simt_f32 / 128x128x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `float`；A 的存储布局采用 `layout::AffineRank2ColumnMajor`；B 的存储布局采用 `layout::AffineRank2RowMajor`；C 的存储布局采用 `layout::AffineRankN<2>`。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [simt_sgemm_nt_sm80.cu，141 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_sgemm_nt_sm80.cu#L141-L144)
+
+<a id="binding-baf73c086dba3f88"></a> `SM80_Device_Gemm_f32an_f32at_f32at_simt_f32 / 128x128x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `float`；A 的存储布局采用 `layout::AffineRank2ColumnMajor`；B 的存储布局采用 `layout::AffineRank2RowMajor`；C 的存储布局采用 `layout::AffineRankN<2>`。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [simt_sgemm_nt_sm80.cu，141 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_sgemm_nt_sm80.cu#L141-L144)
+
+<a id="binding-3de21cc7fb5f2852"></a> `SM80_Device_Gemm_f32n_f32t_f32t_simt_f32 / 128x128x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `float`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_sgemm_nt_sm80.cu，112 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_sgemm_nt_sm80.cu#L112)
+
+<a id="binding-ea2b67377c32c151"></a> `SM80_Device_Gemm_f32n_f32t_f32t_simt_f32 / 128x128x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `float`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_sgemm_nt_sm80.cu，112 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_sgemm_nt_sm80.cu#L112)
+
+<a id="binding-2baadc390f6bf913"></a> `SM80_Device_Gemm_f32n_f32t_f32t_simt_f32 / 128x128x8_64x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `float`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_sgemm_nt_sm80.cu，237 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_sgemm_nt_sm80.cu#L237)
+
+<a id="binding-e0d4e1adcb513b02"></a> `SM80_Device_Gemm_f32n_f32t_f32t_simt_f32 / 128x128x8_64x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `float`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_sgemm_nt_sm80.cu，237 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_sgemm_nt_sm80.cu#L237)
+
+<a id="binding-26dc9a91183b1e86"></a> `SM80_Device_Gemm_f32n_f32t_f32t_simt_f32 / 128x256x8_64x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `float`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_sgemm_nt_sm80.cu，266 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_sgemm_nt_sm80.cu#L266)
+
+<a id="binding-ebec1236360b2f9f"></a> `SM80_Device_Gemm_f32n_f32t_f32t_simt_f32 / 128x256x8_64x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `float`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_sgemm_nt_sm80.cu，266 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/test/unit/gemm/device/simt_sgemm_nt_sm80.cu#L266)
+
+<a id="binding-33368d456e5bb3fe"></a> `SM80_Device_Gemm_f32n_f32t_f32t_simt_f32 / 128x64x8_32x64x1`。编译分支 defined(CUTLASS_ARCH_MMA_SM80_SUPPORTED)。元素类型采用 `float`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [simt_sgemm_nt_sm80.cu，207 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/test/unit/gemm/device/simt_sgemm_nt_sm80.cu#L207)
+
+[返回SM80 gemm 专题](layout-and-pipelines.md#atom) · [GPU Wiki 目录](../../README.md)
+
+[在同架构和问题中切换分册](layout-and-pipelines-atom-guide.md#category-dee710a99)

@@ -1,0 +1,32 @@
+operation	rule	condition	outcome	implementation
+BarrierQ	真 / 假的类型	Use_TMA_Q	arch::ClusterTransactionBarrier / arch::ClusterBarrier	flash_fwd_kernel_sm90
+CollectiveMainloop	真 / 假的类型	CTA_N_ == 256 || CTA_M_ == 256	\ gemm::collective::StageCount<2> / \ gemm::collective::StageCountAutoCarveout<static_cast<int>(\ sizeof(CollectiveEpilogue::SharedStorage))>	mxfp8_gemm_template_sm120
+CollectiveMainloop	真 / 假的类型	is_same_v<StageCountType,gemm::collective::StageCountAuto>	gemm::collective::StageCountAutoCarveout<static_cast<int>(sizeof(CollectiveEpilogue::SharedStorage))> / StageCountType	49_collective_builder / 71_blackwell_gemm_with_collective_builder
+CollectiveMmaQK	真 / 假的类型	IsQKCooperative	gemm::KernelTmaWarpSpecializedCooperative / gemm::KernelTmaWarpSpecialized	mainloop_kda_fwd
+DefaultMmaFromSmem	真 / 假的类型	DefaultMmaFromSmemT::kIsTransposedA	DefaultMmaFromSmemT / DefaultMmaFromSmemN	kernel_backward
+DummyElementScaleMainloop	真 / 假的类型	is_int4_x_fp8	Array<ElementWide,8> / ElementWide	gemm_operation_3x
+ElementScale	真 / 假的类型	has_scale	UnderlyingElement<CollectiveMainloop::ElementScale>::type / ElementWide	gemm_operation_3x
+ElementScaleMainloop	真 / 假的类型	has_scale	CollectiveMainloop::ElementScale / DummyElementScaleMainloop	gemm_operation_3x
+ElementZero	真 / 假的类型	has_zero	CollectiveMainloop::ElementZero / ElementScale	gemm_operation_3x
+KernelSchedule	真 / 假的类型	IsTmaCompatible	KernelTmaWarpSpecializedSchedule / KernelCpAsyncWarpSpecializedSchedule	sm90_gmma_builder
+KernelSchedule	真 / 假的类型	is_fp8	gemm::KernelPtrArrayTmaWarpSpecializedCooperativeFP8FastAccum / gemm::KernelPtrArrayTmaWarpSpecializedCooperative	group_gemm_sm90
+KernelSchedule	真 / 假的类型	size<0>(TileShape_MNK{})== Int<64>{}	KernelTmaWarpSpecializedPingpong / KernelTmaWarpSpecializedCooperative	sm90_sparse_gmma_builder [Sm90, OpClassSparseTensorOp, KernelScheduleType, KernelScheduleAuto]
+KernelSchedule	真 / 假的类型	std::is_same_v<MainloopScheduleType,gemm::KernelTmaWarpSpecializedPingpong>	gemm::KernelPtrArrayTmaWarpSpecializedPingpong / gemm::KernelPtrArrayTmaWarpSpecializedCooperative	moe_gemm_tma_ws_mixed_input_launcher
+KernelScheduleBW	真 / 假的类型	IsSM120	KernelScheduleSM120 / KernelScheduleSM10x	moe_gemm_tma_ws_launcher
+KernelScheduleCooperative	真 / 假的类型	gemm::collective::detail::is_input_fp8<ElementA,ElementB>()	gemm::KernelPtrArrayTmaWarpSpecializedCooperativeFP8FastAccum / gemm::KernelPtrArrayTmaWarpSpecializedCooperative	113_hopper_grouped_gemm_fused_act
+KernelScheduleCooperative	真 / 假的类型	gemm::collective::detail::is_input_fp8<ElementA,ElementB>()	gemm::KernelTmaWarpSpecializedCooperativeFP8FastAccum / gemm::KernelTmaWarpSpecializedCooperative	113_hopper_gemm_fused_act
+KernelSchedulePingpong	真 / 假的类型	gemm::collective::detail::is_input_fp8<ElementA,ElementB>()	gemm::KernelPtrArrayTmaWarpSpecializedPingpongFP8FastAccum / gemm::KernelPtrArrayTmaWarpSpecializedPingpong	113_hopper_grouped_gemm_fused_act
+KernelSchedulePingpong	真 / 假的类型	gemm::collective::detail::is_input_fp8<ElementA,ElementB>()	gemm::KernelTmaWarpSpecializedPingpongFP8FastAccum / gemm::KernelTmaWarpSpecializedPingpong	113_hopper_gemm_fused_act
+KernelScheduleSM103	真 / 假的类型	\ Is2SM	\ gemm::KernelPtrArrayTmaWarpSpecialized2SmBlockScaledMxNvf4UltraVs16Sm103 / \ gemm::KernelPtrArrayTmaWarpSpecialized1SmBlockScaledMxNvf4UltraVs16Sm103	moe_gemm_tma_ws_launcher
+KernelScheduleSM10x	真 / 假的类型	IsSM103	KernelScheduleSM103 / KernelScheduleSM100	moe_gemm_tma_ws_launcher
+KernelScheduleSM90	真 / 假的类型	\ IsFP8	gemm::KernelPtrArrayTmaWarpSpecializedCooperativeFP8FastAccum / \ gemm::KernelPtrArrayTmaWarpSpecializedCooperative	moe_gemm_tma_ws_launcher
+KernelScheduleType	真 / 假的类型	size<0>(CTAShape{})== Int<64>{}	gemm::KernelTmaWarpSpecializedPingpong / gemm::KernelTmaWarpSpecializedCooperative	fpA_intB_gemm_template_sm90
+MainloopElementAct	真 / 假的类型	IsBlackwell && IsBlockScaled	ElementActBlockScaled / ElementAct	moe_gemm_tma_ws_launcher
+MainloopElementWeight	真 / 假的类型	IsBlackwell && IsBlockScaled	\ ElementWeightBlockScaled / ElementWeight	moe_gemm_tma_ws_launcher
+MainloopSchedule	真 / 假的类型	MmaSM == 1	gemm::KernelPtrArrayTmaWarpSpecialized1SmMxf8f6f4Sm100 / gemm::KernelPtrArrayTmaWarpSpecialized2SmMxf8f6f4Sm100	group_gemm_mxfp4_groupwise_sm100 [defined(FLASHINFER_GROUP_GEMM_MXFP4_GROUPWISE_SM100_CUH_)]
+MainloopSchedule	真 / 假的类型	MmaSM == 1	gemm::KernelPtrArrayTmaWarpSpecializedBlockwise1SmSm100 / gemm::KernelPtrArrayTmaWarpSpecializedBlockwise2SmSm100	group_gemm_fp8_groupwise_sm100 [defined(FLASHINFER_GROUP_GEMM_FP8_GROUPWISE_SM100_CUH_)]
+MmaAtomOld	真 / 假的类型	MAX_WINDOW_PAD_MMA_K == MMA_prop::K_BIG	MMA_prop::AtomK16 / MMA_prop::AtomK8	kernel_checkpointing_ssu
+MmaAtomReplayType	真 / 假的类型	MAX_WINDOW_PAD_MMA_K == MMA_prop::K_BIG	MMA_prop::AtomK16 / MMA_prop::AtomK8	kernel_checkpointing_ssu_8bit
+MmaAtomType	真 / 假的类型	MAX_WINDOW_PAD_MMA_K == MMA_prop::K_BIG	MMA_prop::AtomK16 / MMA_prop::AtomK8	kernel_checkpointing_ssu
+TensorOp	真 / 假的类型	IsBlackwell && IsBlockScaled	\ arch::OpClassBlockScaledTensorOp / \ arch::OpClassTensorOp	moe_gemm_tma_ws_launcher
+float @ ada_fp8_blockwise · ElementScale	真 / 假的类型	use_wfp4a16	float_ue8m0_t / TmaWarpSpecializedGroupedGemmInput::INT4GroupwiseParams::SFA	moe_gemm_tma_ws_mixed_input_launcher

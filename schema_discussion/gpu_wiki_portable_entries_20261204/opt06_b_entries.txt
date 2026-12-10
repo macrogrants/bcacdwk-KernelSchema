@@ -1,0 +1,94 @@
+40001|4096³ BF16 GEMM 的热启动用了多少 DRAM 带宽？|persistent-2CTA，读写字节除同一 action 的 84,864 ns，得 1,307.584 GB/s。
+40002|L20D 的多次 launch 怎样合成一个 capture？|20 个算子 × 10 个 case × 5 窗，1,000 窗共 1,900 次启动。自备五窗 CSV 可复算中位 µs。
+40003|怎样选 kernel、NVTX range 和 replay？|按 stream、context、launch 序号核过滤结果，再选 kernel、application 或 range replay。
+40004|store 是 15 或 16 B/sector，诊断标签怎样变？|同一 action 取 SM 20%、memory 40%，核 D、_mem 与缺失 metric。34 份 B300 报告可查实际输入覆盖。
+40005|如何从 LDGSTS 的一次启动得到 3,113.710 GB/s？|两级流水、16 KiB 在途，合计 DRAM 读写字节除 5,534,048 ns。TMA 与 event 有自己的流量口径。
+40006|理论驻留的 CTA 数和实得活跃 warp 分别怎样查？|FlashKDA 两个函数均为 256 线程、8,192 B shared。128/40 regs/thread 对应 2/6 个理论 CTA/SM。
+40007|metric 的 correlation ID 对应 launch 还是 PC？|同一 action 查绝对 PC 0x100055df970、SASS、PTX 与源行，再查该 metric 自己的样本。
+40008|H100 PCIe 的 attention 报告能算出哪些量？|CC 9.0，保有单次 duration。缺 DRAM 总/读/写字节和 achieved active warps。导入工具为 2025.4.1.0。
+40009|怎样选择 active.max 的一次启动？|B300 SXM6 AC，按 case、ordinal、grid/block/cluster 与 SM kHz 对照三个重复的最小、中位、最大值。
+40010|cuBLASLt 的 beta、epilogue 或 batch 改了哪次乘法？|50 个 case。BLF-BATCHED-C00 是 BF16 512³、batch 64、NN、beta=0，见 ordinal 3。
+40011|CUTLASS 的分组 GEMM 或卷积在第几次启动计数？|100 个 case。CUF-DSL-BS-SM103-C04 的 ordinal 17 选中 2×4×1 cluster。
+40012|DeepGEMM 的 NN、NT、masked 与 einsum 如何选窗？|100 个 case。按转置、实际有效 M、expert 数或 einsum 下标选定工作量和 launch。
+40013|FlashAttention 的登记 head dimension 与实际 Q/K/V 一致吗？|100 个 case。FAF-BWD-HD192-2C-C04 实际 SQ=256、SK=1280、Dq=Dv=128。
+40014|FlashInfer 的 GQA、MLA、分组 GEMM 或 sampling 用哪个输入？|50 个 case。FIF-MLA-FP16-C02 的 batch 为 74。GQA 补查头数、页长与分片。
+40015|FlashMLA 的 sparse decode 或反向在哪个 split、KV 长度上计数？|50 个 case。MLF-MLDEC-H128-NOSPLIT-C01 的 KV 长 8192、topk=512，选 ordinal 10。
+40016|Triton 与 Gluon 的归约、top-k 和 attention 各用了什么形状？|50 个 case。reduce-R03 输入 8×1024×640。topk-R03 输入 6465×96。
+50001|MXFP4 的 alpha、旧 C 和尾行如何写入 D？|E2M1 packed A/B、K32 scale、M129/N128/K256，查 BF16 写回和 K64/K256 分派。
+50002|分页 FMHA 给了 sink、LSE 缓冲后写什么、返回什么？|SM103 的 BF16、FP16 与逐 token/head E4M3 KV。两把零分数 key、V=(2,6)，核 log2 LSE。
+50003|逻辑 KV 位置如何映到页表、latent cache 或 top-k 索引？|用 cu_seqlens_q、page size、有效 KV 长度与 Q/KV 头数对照两个不同物理页。
+50004|把 MoE 路由分数移到 FC2 后，哪个 BF16 输出会变？|L20D 的 SwiGLU，单路 score=0.3 可核 0.330078125。双路按 FP32 合并后写回。
+50005|低精度 MoE 怎样定位 expert，并核对 gather/scatter 写回？|以 (token,top-k 路,expert,score) 为键，给两个 expert 不同权重，并覆盖空 expert 与 FP8/FP4 scale。
+50006|Grouped GEMM 如何从全局 tile 找到本组可写的行？|用各组 M/N 的 tile 前缀和选组，核对 masked M_actual、尾块与持久 CTA 的步长。
+50007|FP8、MXFP4、NVFP4 的 A/B scale 沿哪个轴广播？|列出两侧 shape/stride，单改一个 K 组。区分 K32、K16 与二维 blockwise scale。
+50008|FlashMLA 合并两段 KV 时怎样换算 LSE、加入 sink？|split 输入 log2 LSE=(0,1)、O=(3,9)，先合并、再写自然对数 LSE。各 attention 后端另查准入。
+50009|GDN、KDA 的下一个请求该读取哪份状态？|把 prefill/chunk 与 decode/MTP 接起来核 slot、final_state、卷积历史和 padding。
+50010|KV tile 从 128 增至 256，84.8→92.4 µs 测了哪一段？|B300 148 SM，CUDA 13.2，1 CTA/SM 的 FP8 attention 热端到端窗口。
+50011|怎样分别观察 stream 上的提交、执行完成与异步错误？|同一设备按 launch、cudaGetLastError、event record/wait、synchronize 的顺序核返回。
+50012|线程、寄存器或 shared 谁限制可驻留 CTA？|B300 256 threads/block，128/40 regs/thread 的两例。用 occupancy API 核分配粒度与 shared 预留。
+50013|数组切片还能用 float4 吗，最后几个元素谁处理？|浮点元素数 n、16 B 对齐与切片 offset，核 n//4 个主循环向量及标量尾部。
+50014|哪个 atomic scope 能把已写的 payload 交给消费者？|同一 flag 配 release/acquire，明确地址空间、参与 GPU/host 与返回旧值的读改写。
+50015|8 个 BF16 怎样填 NCCL count，何时能复用注册缓冲？|count=8、16 B，NET v11 的 connect/accept、空 request 重试、test 与可选 iflush。
+50016|NIXL 请求、NCCL GIN 信号和设备窗口怎样判完成？|GPUNetIO 05e4243f 在 prepare 时选 stream。GIN 以接收 CTA 的 signalIndex 和 rank 数计数。
+50017|CUTLASS 的生成候选何时真正进入 manifest？|按修订、Toolkit、架构门、生成、过滤与 can_implement 查。SM103 config 的 nvcc 门从 12.9 起。
+50018|static_assert 拒绝了哪个输入或特化？|展开 CUTLASS 的 target、dtype、major、alignment、tile。M128/N24 的单 CTA SS 与 TS 准入不同。
+50019|Thrust 的 transform 与 reduce 在哪段区间读写？|选 host/device policy，核半开区间 [first,last)、输出容量、初值及返回迭代器或标量。
+50020|CCCL 类型和资源可在哪个 host/device 目标上使用？|给出具体 type trait、allocator、scope 与编译目标，核特化及 negative test 的条件。
+50021|FP16 中点、溢出、负零和次正规数各舍成什么位型？|最近偶数、FTZ、饱和模式分别查。用 1+2⁻¹¹、2⁻²⁴、65520 与 −0 作边界输入。
+50022|原位输出或返回 None 时，浮点比较器应读哪个缓冲？|保留调用前快照，核 alias、shape、dtype，再选 atol/rtol、相对 L2 或不匹配比例。
+50023|SM120 在小 M 下拆 K，会改变哪些计时窗口？|K=8704、split=2。固定模型、并发、graph 和 shape，分别查 kernel、eager、服务耗时。
+50024|改 tile 或融合后，怎样检验瓶颈是否真的改变？|固定数值输出和输入，按同一 action 比有效 FLOP、DRAM 字节、eligible warps 与寄存器。
+50025|设备库调用要准备多少 workspace，成功后在哪里读结果？|核具体 API 的 shape、stride、capacity、累加类型、stream 与 status。
+50026|逐元素激活在相同 shape 下的向量化需要多少 ms？|elementwise、ELU、GELU、sigmoid 等按 variant、dtype、mean_ms 与检查状态筛选。机型未披露。
+50027|dot、归一化与 softmax 哪些实现可在同一输入下比较？|相同 operator、S/K、归约轴、累计 dtype 与输出约定下读 mean_ms。机型未披露。
+50028|矩阵、转置、RoPE、embedding 或 NMS 如何选计时格？|GEMV/GEMM 按 M/N/K 和 layout，NMS 另查保留数 keep、失败或缺时长。机型未披露。
+50029|NCCL 怎样按拓扑、协议与环境设置筛选可用通道？|给定 communicator 的 rank、GPU/NIC、PCIe/NVLink 拓扑，核 LL、LL128、Simple 与初始化选择。
+50030|CUB 的 DeviceScan 或 DeviceReduce 何时分配临时存储？|先以空 d_temp_storage 查询 bytes，再以相同 dtype、元素数、policy 与 stream 发射。
+50031|FlashAttention 的 head dimension 对应哪个编译特化？|同时核 QK/V 的维度、SM、前后向、causal/split、dtype 与 FLASHATTENTION_DISABLE 宏。
+50032|FlashInfer 拒绝了 stride、dtype、device 还是 shape？|shape=(5,4)、stride=(8,1) 可区分末轴连续与整张量连续。SM90 FP8 scale 有独立的 dtype/device 门。
+60001|例 89 的 SFA/SFB 需要多少字节，哪些 K 共用一个地址？|CUTLASS e8ecfad7，SM103 K-major，VS16、M128/N256/K64/L1。UE4M3 容量 512/1,024 B。
+60002|shape=(2,3)、stride=(1,4) 的 view 要留多大空间？|六个坐标访问偏移 0、1、4、5、8、9，按元素查 size=6、cosize=10、广播和空洞。
+60003|从 CTA 切到 thread slice 后，哪一步才触发 load/store？|给定 CTA/lane 映射，依次核 local_tile、partition_S/D、copy atom、对齐和 predicate。
+60004|一个 warp MMA 的每个 lane 各持有几个 A/B/C/D 寄存器？|SM70/75/80 等 atom 按实际 shape、dtype 和主序查 ARegisters 等数组的 extent。
+60005|SM90a 的 SS、RS 怎样选源、major 和累加片段？|M64 的 128 个线程，SS 读两个 shared descriptor，RS 的 A 用每 lane 4 个 uint32_t。查有序 selector。
+60006|Blackwell MMA 改用 TS、SS 或双 CTA 后接受哪些 M/N/K？|SM100 单 CTA F16/BF16 的 M128/N24 可用 SS，TS 的 N 要能被 16 整除。核 atom 与 collective。
+60007|blockwise GEMM 的 scale 粒度、主序和转置怎样配合？|Gm/Gn/Gk=(64,1,128)，按 floor(m/Gm)、floor(n/Gn)、floor(k/Gk) 比 A/B 两侧下标。
+60008|TMA、cp.async 或 warpgroup 何时可复用 shared stage？|SM80/90/100 按 producer/consumer、stage、phase 与完成协议分别查。
+60009|一次 TMEM load/store 的每 lane 数据要几个寄存器？|SM100/103 固定 shape 与 repeat R。16dp×256b 占 4R 个 32 位字，另查 wait::ld/st。
+60010|同一 TensorOp tile 如何排列 A、B 的 shared 地址？|按 GMEM major、operand、元素宽度和目标，核 Congruous、Crosswise、Swizzle 及 producer 映射。
+60011|epilogue 如何由累加类型、旧 C 和输出 D 决定存储宽度？|LinearCombination 的 α·acc+β·C 在 compute 类型中求值。对照 ElementOutput 与 kElementsPerAccess。
+60012|给定 tile 和对齐，CollectiveBuilder 会选哪个 mainloop？|按 ArchTag、OperatorClass、M/N/K tile、cluster、stage 预算与 epilogue schedule 定位。
+60013|布局无法整除或 PIPE 数不同时，哪层 static_assert 先失败？|用 A/B PIPE=3/2、policy=2 的具体实例核 layout、shape 和输入类型。
+60014|稀疏 MMA 的 packed metadata 如何还原 TMEM 地址与 id2？|SM100 sparse_args 的 uint32_t 最低位编码 id2。SM120 的 tA/tE 另按寄存器数组核。
+60015|隐式 GEMM 卷积的 fprop、dgrad、wgrad 如何还原输入坐标？|给 N/P/Q/K、padding、stride、dilation 与 layout，按卷积方向处理边界和归约。
+60016|GEMM 的 warp、threadblock、device testbed 各校验哪些输出？|从测试实例的 tile、初值、split-K、epilogue 和 reference，定位实际检查的范围。
+60017|Kernel::Arguments 或 DispatchPolicy 最终关联哪个特化？|从已选 target、kernel、operand traits 向下展开 UnderlyingProblemShape 与实际关联类型。
+60018|Blackwell FMHA 的 context、generation 与 backward 接受什么头维？|CUTLASS 例 77，4.1.0 的 fmha_gen 单列 head_dim=128，context M256/N128 与 generation M128 分查。
+60019|组合或逻辑除法后，一个坐标仍指向哪个地址？|用 O(I(x))、logical_divide、tile_to_shape 比带洞、广播与不同 stride 的静态 layout。
+60020|同一 M/K/L 在 A 或 B 上是哪个 stride、每线程几项？|M=3、K=5、L=2，以 (5,1,15) 和 (1,3,15) 对照连续轴，再查 SrcLayout/DstLayout。
+60021|epilogue builder 哪一分支写 Aux，哪一分支写激活后的 D？|从 C、D 的格式、对齐、aux/bias 广播与回调顺序查 EVT、direct-store、TMA writer。
+70001|CuTe DSL 的 blockscaled GEMM 怎建独立数值参考？|CUTLASS DSL 4.4.0 默认纯 A×Bᵀ，独立解码两侧 payload 与 scale，FP32 累加、BF16 写回。
+70002|domain_offset 或 group_modes 后，view 与实际存储怎样对应？|按 shape/stride、cosize、recast 位宽及对齐追踪 GMEM/SMEM/RMEM 的底层地址。
+70003|TMA、普通异步 copy、TMEM 读写分别等哪个完成事件？|按源/目的、参与者、字节数、stage 和 phase 对照 mbarrier、commit/wait group 与 epilogue store。
+70004|warp mask 或 warpgroup barrier 要求谁到齐？|SM90/100/120 上按 lane、warp、CTA 选参与集合，核 elect_one、shuffle、setmaxnreg。
+70005|从 DSL 的 mma atom 怎么找到源操作数与可读的 accumulator？|给 SM90a SS/RS 或 SM100 SS/TS、dtype、major 和 CTA group，查 partition_A/B 与 fragment。
+70006|成对 FMA、exp2 与 BF16 recast 在哪个精度下生效？|两个 FP32 lane、softmax 自然分数与 log2(e) 换底，逐项核 scale 位置。
+70007|何时要生成新的 JIT 特化，哪些输入只在 FFI 调用时生效？|按 target、静态 head_dim、shape/stride/dtype、对齐与当前 stream 区分编译键和 DLPack 缓冲。
+70008|paged attention 的 prefill、decode 或反向怎样验证 Q/K/V？|HND 页表、cu_seqlens_q、Q/KV 头数和 causal。SQ=1 的 decode 另核 seq_lens 与两侧 scale。
+70009|GDN 状态与 QSA 稀疏索引怎样过尾块？|GDN 以 T=64、128 对照 static_tma_full_chunks，核 final_state、有效 token 和补齐区。
+70010|weighted cross entropy 遇到 ignore_index 时分母怎么算？|两行 logits=(0,ln3)，类权重 (1,3)。另查 RMSNorm、softmax 和 top-k 的 mask、tie-break。
+70011|怎样选数值容差、计时 event 与打印坐标？|按实际输出、reference dtype、atol/rtol、stream 和 warmup，限一个 CTA/warp/lane 查映射。
+70012|SM120 改 state layout 或 scale 打包会怎样改变供数？|用 K-last、V-last 对照下一步的读回，核 copy 对齐、register/stage 预算及 TMA 代价。
+70013|环形流水绕回同一个 slot 后怎样选 phase？|SM90/100/103 对照 acquire/commit、wait/release。给定 stage 数 R 追到各 warp 的交接点。
+80001|tcgen05 block16/block32 的 K96 各需几个 scale？|PTX ISA 9.1/9.2，SM103，沿每侧外轴每项取 6 或 3 个。再检查 CTA group、描述字与 TMEM 地址。
+80002|哪一版 ptxas 接受 sm_103、sm_103f、sm_103a？|按 ISA、整条指令和操作数比各目标。教学 block16 在 13.1.115 下可离线重组。
+80003|cp.async、TMA 与向量访存要求哪个空间、方向和对齐？|以 16 B 的 cp.async.cg.shared.global 核 global→shared，再选 group wait、mbarrier 或跨线程同步。
+80004|mbarrier 的 arrival、expected bytes、parity 各等什么？|按 PTX 指令、CTA/cluster scope 和阶段查 fence.proxy、atom 或 barrier 的参与者。
+80005|怎样从 MMA 形状确认 register tuple 或 descriptor？|SM70 至 Blackwell 的 warp mma.sync、Hopper wgmma、tcgen05，用 dtype、形状、SS/RS/TS 对照。
+80006|cvt 舍入、打包和 warp 投票各依赖哪些位或 lane？|给目标、舍入模式与 mask。用中点和溢出值检验 cvt.rn.satfinite，核子字段顺序。
+80007|TMEM 的分配、异步 MMA、load/store 与释放怎样排顺序？|Blackwell 按 CTA group、shape、repeat 查 alloc、commit 到 mbarrier、wait::ld/st、dealloc。
+80008|inline PTX 的 r、l、f 与 predicate 怎样绑定 C++ 参数？|看完整 asm 块、地址空间、输入/读写约束和目标的 fallback，用同一构建对照生成指令。
+90001|同一个 cubin 的哪个函数、哪个相对 PC 有 UTCOMMA.BLOCK16？|例 89，CUDA 13.1.115、sm_103a。单/双 CTA 两符号的首偏移 0xc080/0xf380，教学探针为 0xb0。
+90002|如何从 NCU action 的绝对 PC 定位源行？|B300 SM103，采集 2025.4.0.0。0x100055df970 可映 LDGSTS、PTX 和源行，逐 PC 计数另查。
+90003|如何区分 B300 的 SASS 指令类别、模型数值和吞吐单位？|按芯片、operand 与字段族查 FP4 的 4582/9164、FP64 的 1.1、缺失的 INT8 和物理分母。
+90004|SASS wait mask 等哪个 scoreboard 槽，怎样对回生产指令？|限定同一函数与控制流，核 stall/yield、reuse 与依赖。周期需配对应运行窗。

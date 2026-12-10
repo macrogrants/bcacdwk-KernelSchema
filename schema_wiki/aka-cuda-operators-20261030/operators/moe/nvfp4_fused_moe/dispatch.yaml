@@ -1,0 +1,90 @@
+designs:
+  root:
+    method: Large routing prep gathers packed rows, WS3 GEMM1 fuses activation and quantization, and WS3 GEMM2 drains per-route BF16 for slot-ordered finalize
+    workload: Nonzero payload, R=T*K>1536, wide GEMM2 with host estimate lo>=3072, large prep, fin8 and PDL
+  split_k:
+    method: A small preparation feeds gather4 split-K GEMM1, a separate ACT reduces partials, then wide GEMM2 and fin4 complete the output
+    workload: 32<=R<=1536, T<=128, some valid routes, nonzero payload and sufficient captured tiles for wide GEMM2
+  mega:
+    method: A single direct SIMT kernel processes routes and ticket-finalizes each token using reusable accumulator and count scratch
+    workload: Capture-time empty routing with K=8, R<=8192 and R*H<=32000000, under serialized workspace reuse
+changes:
+  gemm_pair:
+    type: combination
+    baselines:
+      root:
+        - DESIGN.Work_schedule::GEMM1
+        - DESIGN.Work_schedule::GEMM2
+      split_k:
+        - DESIGN.Work_schedule::GEMM1
+        - DESIGN.Work_schedule::GEMM2
+    workload: Either packed GEMM1 through the shared act_payload/act_scale and rout interfaces
+    details:
+      - Pair either GEMM1 (97 or 99) with 81,57,44 or 23. 81 uses DEEP plus TSTORE with a 2 KiB sink and H>=64,R>=32. 57 disables TSTORE/DEEP/EPITB/CPHOIST/EARLYDONE, merges producer waits and shrinks shared memory 114960 to 106640 bytes.
+      - 44 uses a single four-warp, 128-thread body with two rendezvous/stage and three-stage cp.async scales. 23 uses a continuous two-stage TMA pipeline across items and three metadata slots. Only NK1=true launches, requiring I=256. Removing 81 removes its drain map and R>=32 requirement.
+  route_prep:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::COUNT
+        - DESIGN.Work_schedule::SCAN_TILES
+        - DESIGN.Work_schedule::SCATTER
+        - DESIGN.Work_schedule::GATHER
+      split_k: DESIGN.Work_schedule::PREPARE
+    workload: Packed root or split-K chains
+    details: Small prep uses one 1024-thread block. Large prep zeros counts then counts, scans tiles and scatters. Expert-local row order may vary with atomic arrivals but finalize gathers by original slot. PREP2 changes the small-prefix organization. k_scatter is per warp, gather_t/a use 2368x64/1184x128.
+  finalize_and_launch:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::FINALIZE
+        - DESIGN.Work_schedule::GEMM1
+        - DESIGN.Work_schedule::Flow.Launch
+      split_k:
+        - DESIGN.Work_schedule::FINALIZE
+        - DESIGN.Work_schedule::ACT
+        - DESIGN.Work_schedule::Flow.Launch
+    workload: Packed chains with alternative finalize widths or launch controls
+    details:
+      - fin4/8/16 processes 4/8/16 values per thread, hidden blocks 512/1024/2048, fin16 streaming. WS3 STAGES/SFS set payload/scale depth, DEEP splits waits, SFCH/SFPF control scale transfer/prefetch, NPAIR and two-accumulator PP exclude each other.
+      - CPHOIST requires R>=16*E (impossible in split-K's declared band), and 99 disables CPHOIST/EARLYDONE. Default ACTV2 preissues both SK slices before resolving route_expert, zero uses the runtime loop. Persistent grid caps default to 296. Graph keys include launch controls.
+  zero_prefix:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::Flow.Launch
+        - DESIGN.Work_schedule::FINALIZE
+      split_k:
+        - DESIGN.Work_schedule::Flow.Launch
+        - DESIGN.Work_schedule::FINALIZE
+    workload: No rung override, cfg 74/78/97/99, cfg2 23/44/57/81 and K=8
+    details:
+      - Capture probes zero payload and finite relevant inputs. A positive probe adds k_zero_verify, which rereads data, clears output and publishes clean/dirty. ZGUARD skips downstream work only when clean. Dirty recomputes.
+      - With ZERO=2 and T*H>=2^20, replay the clean graph first. Dirty or a 2e8-spin timeout submits the full graph. Under outer capture order both graphs without host spin. MEGA never uses this prefix.
+  overrides:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::GEMM1
+        - DESIGN.Work_schedule::GEMM2
+        - DESIGN.Work_schedule::FINALIZE
+      split_k:
+        - DESIGN.Work_schedule::GEMM1
+        - DESIGN.Work_schedule::ACT
+        - DESIGN.Work_schedule::GEMM2
+      mega: DESIGN.Work_schedule::MAIN
+    workload: Environment overrides only
+    details:
+      - SK 88 uses the last-arriving GEMM1 epilogue to combine slices, 95 uses four slices, 98 pre-gathers A. MEGA=2 can select 91 with 48*H extra staging, R<=64, min(E,R)*3*I*H<=96M and <=227 KiB opt-in shared memory. MEGA_GRID changes the 296-worker cap.
+      - REDF 46/47 zero acc32 on a side stream, wait before GEMM2, atomic-add weighted per-route BF16 in arrival order and convert once. Map failure returns 732. SELFPREP 96 has CTAs rebuild route maps before waiting, requires R<=256 and an older default GEMM1=78.
+code_selects:
+  - details:
+      - R=T*K counts capacity. Capture-time empty routing with K=8,R<=8192,R*H<=32M selects 92 MEGA. Otherwise GEMM1 is 99 for R<=1536 and 97 above. Set u=(H/128)*max(1,I/256). The host estimates lo=ceil(R/128)*u and hi=min(E,R)*u from capacity.
+      - If hi<3072 choose narrow. Otherwise choose wide if G2GATE is off or lo>=3072. In the remaining case choose wide iff sum(ceil(valid_expert_rows/128))*u>=3072 at capture. Wide uses 81 at R>=32 else 57, narrow uses 23 at I=256 else 44.
+      - Use small prep for R<=sthresh, default 3000 if 3000<R<=6500 with nonempty capture histogram, else 6500. Override 1 can force large prep even in the split-K band. Finalize width 16 at R*H*2>=40 MiB, else 4 when wide enabled and T<=128, else 8.
+      - PDL defaults on, off at R>=49152. Capture on second same-key call unless disabled. Identity changes or contiguous copies leave the fast path. SMALL_THRESH=1, FIN16MB=1024, PDL=1, PDL_BIG_R=-1 reproduce root's recipe on its eligible shapes.
+coverage:
+  - details:
+      - At T=1024,K=8,H=2048,I=768,E=128 with one valid slot, lo=3072 selects wide despite only 48 real units. At T=8192 with 512 valid slots per expert, 512 real tiles exceed min(E,R)=128.
+      - Selection and graph creation use captured inputs. MEGA replay with nonempty current ids runs direct arithmetic. Its counters self-clear but concurrent streams can race. H%512=0 and at most eight slots are assumed.
+      - WS3 operand, gather4 and 81 drain map failures return 733/738 with no cp.async fallback. Some packed monolithic/flat paths have such a fallback. The nonpacked rungs 0..6 and small-E rung 43 lie outside this Contract.

@@ -1,0 +1,69 @@
+# SM100 collective · 操作数、布局与 tile 的绑定（3）
+
+从报错或反汇编对应的模板名查本实例。寄存器类型表示源接口，布局描述逻辑映射，静态配置与运行时实际选择各有不同的证据。
+
+<a id="binding-d5145437b3508267"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；A 元素采用 `complex<float>`；累加元素采用 `complex<typename TiledMma::ValTypeC>`；B 元素采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_array_warpspecialized_interleaved_complex_emulated.hpp，120 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm100_mma_array_warpspecialized_interleaved_complex_emulated.hpp#L120-L174)
+
+<a id="binding-aef159f45e01b6fc"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；A 元素采用 `complex<float>`；累加元素采用 `complex<typename TiledMma::ValTypeC>`；B 元素采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_array_warpspecialized_interleaved_complex_tf32.hpp，114 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm100_mma_array_warpspecialized_interleaved_complex_tf32.hpp#L114-L158)
+
+<a id="binding-a09908576877cc3d"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_array_warpspecialized_planar_complex.hpp，149 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm100_mma_array_warpspecialized_planar_complex.hpp#L149-L158)
+
+<a id="binding-d9f976be38d7d6f7"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_array_warpspecialized_rcggemm.hpp，152 行起](https://github.com/NVIDIA/cutlass/blob/7127592069c2fe01b041e174ba4345ef9b279671/include/cutlass/gemm/collective/sm100_mma_array_warpspecialized_rcggemm.hpp#L152-L161)
+
+<a id="binding-9dcb12b7b04d1265"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_array_warpspecialized_rcggemm.hpp，155 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm100_mma_array_warpspecialized_rcggemm.hpp#L155-L164)
+
+<a id="binding-9902be8fb8482d3d"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_cpasync_warpspecialized.hpp，145 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm100_mma_cpasync_warpspecialized.hpp#L145-L154)
+
+<a id="binding-7a0ea1ffccdf7ad8"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_cpasync_warpspecialized.hpp，142 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/include/cutlass/gemm/collective/sm100_mma_cpasync_warpspecialized.hpp#L142-L151)
+
+<a id="binding-4ad7de4cafb7f4fb"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_mixed_tma_cpasync_warpspecialized.hpp，149 行起](https://github.com/NVIDIA/cutlass/blob/b46b16d003484063bca4ed365e44095c4c6ed633/include/cutlass/gemm/collective/sm100_mma_mixed_tma_cpasync_warpspecialized.hpp#L149-L158)
+
+<a id="binding-c8d3a771eedeca2b"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_mixed_tma_cpasync_warpspecialized.hpp，146 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm100_mma_mixed_tma_cpasync_warpspecialized.hpp#L146-L155)
+
+<a id="binding-46cac7c0966416e9"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_mixed_tma_cpasync_warpspecialized.hpp，146 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/include/cutlass/gemm/collective/sm100_mma_mixed_tma_cpasync_warpspecialized.hpp#L146-L155)
+
+<a id="binding-60b9c4748ad978ba"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_mixed_tma_cpasync_warpspecialized.hpp，146 行起](https://github.com/NVIDIA/cutlass/blob/7127592069c2fe01b041e174ba4345ef9b279671/include/cutlass/gemm/collective/sm100_mma_mixed_tma_cpasync_warpspecialized.hpp#L146-L155)
+
+<a id="binding-b5f4cae53a5a134e"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_warpspecialized.hpp，145 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm100_mma_warpspecialized.hpp#L145-L154)
+
+<a id="binding-ce6b4d7b363ecd16"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_warpspecialized.hpp，144 行起](https://github.com/NVIDIA/cutlass/blob/df18f5e4f5de76bed8be1de8e4c245f2f5ec3020/include/cutlass/gemm/collective/sm100_mma_warpspecialized.hpp#L144-L153)
+
+<a id="binding-f10522b664af6f56"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_warpspecialized.hpp，142 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/include/cutlass/gemm/collective/sm100_mma_warpspecialized.hpp#L142-L151)
+
+<a id="binding-0d8905b0c9306fd7"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`；A 的 stride采用 `remove_cvref_t<decltype(get<0>(StridePairA_{}))>`；B 的 stride采用 `remove_cvref_t<decltype(get<0>(StridePairB_{}))>`。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [sm100_mma_warpspecialized_blockwise_scaling.hpp，116 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/include/cutlass/gemm/collective/sm100_mma_warpspecialized_blockwise_scaling.hpp#L116-L187)
+
+<a id="binding-fc0366226f12fd6a"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`；A 的 stride采用 `remove_cvref_t<decltype(get<0>(StridePairA_{}))>`；B 的 stride采用 `remove_cvref_t<decltype(get<0>(StridePairB_{}))>`。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [sm100_mma_warpspecialized_blockwise_scaling.hpp，119 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm100_mma_warpspecialized_blockwise_scaling.hpp#L119-L190)
+
+<a id="binding-fde388f5cccd0c7f"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；A 元素采用 `float`；累加元素采用 `typename TiledMma::ValTypeC`；B 元素采用 `float`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_warpspecialized_emulated.hpp，153 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm100_mma_warpspecialized_emulated.hpp#L153-L172)
+
+<a id="binding-76c6e28da1b1f335"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；A 元素采用 `float`；累加元素采用 `typename TiledMma::ValTypeC`；B 元素采用 `float`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_warpspecialized_emulated.hpp，150 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/include/cutlass/gemm/collective/sm100_mma_warpspecialized_emulated.hpp#L150-L169)
+
+<a id="binding-cdbb88c86d3ed322"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；A 元素采用 `float`；累加元素采用 `typename TiledMma::ValTypeC`；B 元素采用 `float`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_warpspecialized_emulated.hpp，150 行起](https://github.com/NVIDIA/cutlass/blob/147f5673d0c1c3dcf66f78d677fd647e4a020219/include/cutlass/gemm/collective/sm100_mma_warpspecialized_emulated.hpp#L150-L169)
+
+<a id="binding-49e3f413785ce506"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；A 元素采用 `float`；累加元素采用 `typename TiledMma::ValTypeC`；B 元素采用 `float`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_warpspecialized_emulated.hpp，151 行起](https://github.com/NVIDIA/cutlass/blob/df18f5e4f5de76bed8be1de8e4c245f2f5ec3020/include/cutlass/gemm/collective/sm100_mma_warpspecialized_emulated.hpp#L151-L170)
+
+<a id="binding-25f4a52a687f18d1"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；A 元素采用 `complex<float>`；累加元素采用 `complex<typename TiledMma::ValTypeC>`；B 元素采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_warpspecialized_interleaved_complex_emulated.hpp，118 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm100_mma_warpspecialized_interleaved_complex_emulated.hpp#L118-L170)
+
+<a id="binding-4ba612e76f769607"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；A 元素采用 `complex<float>`；累加元素采用 `complex<typename TiledMma::ValTypeC>`；B 元素采用 `complex<float>`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_warpspecialized_interleaved_complex_tf32.hpp，127 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm100_mma_warpspecialized_interleaved_complex_tf32.hpp#L127-L169)
+
+<a id="binding-943f2cd6566134a4"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；A 元素采用 `detail::deduce_mixed_width_dtype_t<0, ElementAOptionalTuple>`；累加元素采用 `typename TiledMma::ValTypeC`；B 元素采用 `detail::deduce_mixed_width_dtype_t<0, ElementBOptionalTuple>`；A 的 stride采用 `remove_cvref_t<decltype(get<0>(StridePairA_{}))>`。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [sm100_mma_warpspecialized_mixed_input.hpp，150 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/include/cutlass/gemm/collective/sm100_mma_warpspecialized_mixed_input.hpp#L150-L240)
+
+<a id="binding-076e462f61e709ef"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；A 元素采用 `detail::deduce_mixed_width_dtype_t<0, ElementAOptionalTuple>`；累加元素采用 `typename TiledMma::ValTypeC`；B 元素采用 `detail::deduce_mixed_width_dtype_t<0, ElementBOptionalTuple>`；A 的 stride采用 `remove_cvref_t<decltype(get<0>(StridePairA_{}))>`。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [sm100_mma_warpspecialized_mixed_input.hpp，153 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm100_mma_warpspecialized_mixed_input.hpp#L153-L243)
+
+<a id="binding-43d9173fdab31a11"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；A 元素采用 `detail::deduce_mixed_width_dtype_t<0, ElementAOptionalTuple>`；累加元素采用 `typename TiledMma::ValTypeC`；B 元素采用 `detail::deduce_mixed_width_dtype_t<0, ElementBOptionalTuple>`；A 的 stride采用 `remove_cvref_t<decltype(get<0>(StridePairA_{}))>`。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [sm100_mma_warpspecialized_mixed_input.hpp，150 行起](https://github.com/NVIDIA/cutlass/blob/7127592069c2fe01b041e174ba4345ef9b279671/include/cutlass/gemm/collective/sm100_mma_warpspecialized_mixed_input.hpp#L150-L240)
+
+<a id="binding-cccb631aed4f99c8"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_mma_warpspecialized_planar_complex.hpp，146 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm100_mma_warpspecialized_planar_complex.hpp#L146-L155)
+
+<a id="binding-af53d82423ed7026"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`；A 的存储布局采用 `remove_cvref_t<decltype(get<0>(LayoutPairAE{}))>`。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [sm100_sparse_mma_warpspecialized.hpp，135 行起](https://github.com/NVIDIA/cutlass/blob/e8ecfad75b44d1ad56264f5001d877e9e47fe080/include/cutlass/gemm/collective/sm100_sparse_mma_warpspecialized.hpp#L135-L160)
+
+<a id="binding-41eb0234486a8cae"></a> `CollectiveMma`。目标架构采用 `typename DispatchPolicy::ArchTag`；累加元素采用 `typename TiledMma::ValTypeC`；A 的存储布局采用 `remove_cvref_t<decltype(get<0>(LayoutPairAE{}))>`。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [sm100_sparse_mma_warpspecialized.hpp，132 行起](https://github.com/NVIDIA/cutlass/blob/f3fde58372d33e9a5650ba7b80fc48b3b49d40c8/include/cutlass/gemm/collective/sm100_sparse_mma_warpspecialized.hpp#L132-L157)
+
+<a id="binding-bc273d7146fbccb4"></a> `Sm100FmhaFwdMainloopTmaWarpspecialized`。cluster 形状采用 1×1×1。按对应层级选择形状，分别检查坐标顺序、tile 边缘和各操作数的 stride。 [sm100_fmha_fwd_mainloop_tma_warpspecialized.hpp，75 行起](https://github.com/flashinfer-ai/flashinfer/blob/0cb2bc9baee7ee3f8a09bafcb940fed1cf2d2bcf/include/flashinfer/attention/blackwell/collective/sm100_fmha_fwd_mainloop_tma_warpspecialized.hpp#L75)
+
+<a id="binding-42ffe505188fc863"></a> `Sm100FmhaFwdMainloopTmaWarpspecialized::correction_empty`。输出元素采用 `typename CollectiveEpilogue::ElementOut`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_fmha_fwd_mainloop_tma_warpspecialized.hpp，1114 行起](https://github.com/flashinfer-ai/flashinfer/blob/0cb2bc9baee7ee3f8a09bafcb940fed1cf2d2bcf/include/flashinfer/attention/blackwell/collective/sm100_fmha_fwd_mainloop_tma_warpspecialized.hpp#L1114)
+
+<a id="binding-b1e4c6e82ec2c517"></a> `Sm100FmhaFwdMainloopTmaWarpspecialized::correction_epilogue`。输出元素采用 `typename TensorO::value_type`。输入、累加或回写的元素绑定只限定所选实例，宿主参考应按相同的转换位置验数。 [sm100_fmha_fwd_mainloop_tma_warpspecialized.hpp，740 行起](https://github.com/flashinfer-ai/flashinfer/blob/0cb2bc9baee7ee3f8a09bafcb940fed1cf2d2bcf/include/flashinfer/attention/blackwell/collective/sm100_fmha_fwd_mainloop_tma_warpspecialized.hpp#L740)
+
+[返回SM100 collective 专题](layout-and-pipelines.md#atom) · [GPU Wiki 目录](../../README.md)
+
+[在同架构和问题中切换分册](layout-and-pipelines-atom-guide.md#category-175f8a7c1)

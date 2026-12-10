@@ -1,0 +1,54 @@
+family	line	判读
+activation_math	63	未搭建双 GEMM 的 MoE 完整流水，NN=2 的 SMEM/驻留代价与融合反转点仍需真实流水核验。
+activation_math	64	约 60µs 的中间 BF16 转换节省依赖该未测完整流水，是估算。
+atomics	54	整 MoE scatter 约 5%、GEMM 约 73% 均引自外部资料，非此探针分段实测。
+atomics	55	所试 B300 没有给出弱序违例的可重复观测，不能推导通用顺序保证。
+atomics	56	cluster 作用域汇编可对应 STRONG.GPU，但此项目没用真实 cluster 验证语义。
+atomics	57	只有单卡，缺 NVLink 多卡 multicast reduce 实验。
+atomics	58	成对 F16/BF16 原子形式要求 noftz，无法构成同指令的 FTZ 对照。
+atomics	59	13.x 内工具链稳定性已在 M014 核对。
+cache_control	48	sm_103a 跨主要工具版本未在本族完成，已有 sm_100a 对照不能外推，且需区分 12.9 与更早版本。
+cache_control	49	512 跳的链热身后在 L2，不能用来定纯 DRAM miss 的单 load 延迟。
+cluster_dsmem	68	未做多生产/消费者弱序试验，cluster2/4/8 的资源匹配开销曲线也缺。
+cp_async_bulk_tensor	67	普通 STS 写到异步 MMA 的发布要求仍按 PTX；本机最紧窗口加删额外 fence 均 12/12 正确。
+cvt_quant	54	量化页未独自搭建完整 FP8/FP4 GEMM，消费端正确性引用 TCGEN 的对应记录。
+cvt_quant	55	K512 的量化占比小于 0.2% 是估算和独立核对，仍缺真实融合尾声分段计时。
+dequant_bitops	56	本族实证的消费端为 warp MMA，反量化直连 TCGEN 的完整 GEMM 没有重建。
+dequant_bitops	57	解码下一 tile 与 TCGEN 同时活跃的真实 NCU 重叠度未测。
+dequant_bitops	58	12.8 不支持 sm_103a，当前跨版本 SASS 对照只能支持 sm_90a；缺 12.6。
+fence	59	常规 mbarrier 事务完成路径未复现漏 fence 导致的错误；硬件时序与编译器自动插 fence 是限定条件。
+fence	60	应单列泛型写向异步存储发布、描述符修改、relaxed cluster arrive 三类位置的正式排序需求。
+mma_sync_ldmatrix	60	4.9–17.4 倍来自逐 expert 的库调用基线；大 tile 的 TCGEN 对照用 cuBLAS 代理，TMEM 固定开销另测。
+named_barrier	50	退出生产者影响到达计数属于外在行为推断，内部计数机制未直接观测。
+named_barrier	51	每 CTA 的 16 个命名 barrier 没覆盖跨 CTA 的 DSMEM 同步。
+named_barrier	52	周期来自 clock64 的摊销；未采命名屏障专用 NCU 计数。
+packed_half_math	54	sm_103a 用 13.0/13.2 验证，12.8/13.2 仅在 sm_90a 比 opcode；缺针对 sm_103a 的跨主版本对照。
+persistent_sched	42	省 PDL wait 的读写对照未可靠触发错误，不能据此删除接口要求的 wait。
+setmaxnreg	45	1→1.76 CTA/SM 和 spill 清除已测，大 tile TCGEN 整 GEMM 的两版本 TFLOP/s 尚缺。
+setmaxnreg	46	此 kernel 的 NCU local 流量为零，300/480/0B 的 spill 来自静态 ptxas 资源报告。
+tcgen05_alloc	84	alloc 直接给列，128 个 datapath 来自形状/规格，256KB/SM 不是仅凭 alloc 测得。
+tcgen05_alloc	85	两 CTA 不同申请大小时的后续 MMA、跨侧 TMEM 和 alloc 与 MMA 的干扰在本实验未测。
+tcgen05_commit	74	跨 warp 与发起者专属的时序对照无区分力，CHAIN 50–800 时跨端约 351 cyc，线程归属还依靠模型。
+tcgen05_commit	75	单 kernel 不能混 group1/2，因此 group2 commit 等待 group1 MMA 的组合无法编译。
+tcgen05_cp	76	copy 形态与 WS collector 消费的配对需按 WS 布局复核；普通 TS 主路线已验证。
+tcgen05_dealloc	73	释放只观察到列，128 行与 256KB/SM 的含义引用规格或其它形状试验。
+tcgen05_dealloc	74	进程终止后的驱动上下文回收时延未计量，和 dealloc 单指令分开。
+tcgen05_fence	43	单 CTA 下三类排序载体、三种种子均未使省 fence 的错误显现，不构成可移植性证据。
+tcgen05_ld	79	仅对比了可用 ptxas 12.9/13.2，生成码相同，其他版本没有测试。
+tcgen05_mma	208	sm_103a 的 INT8 TCGEN 被 ptxas 拒，无法提供该形态的本机时延和吞吐。
+tcgen05_mma	209	collector 四种动作的跨 MMA 差异已有 M080–084，单次 MMA 不能区分状态生命周期。
+tcgen05_relinquish	69	0x80 在探针中保持固定；许可计数器位宽、量纲及到并发能力的硬件映射缺可读计数。
+tcgen05_relinquish	70	跨 B200/B300 的 TMEM 总容量和带宽需要各卡来源，交还指令只验证 B300 的 512 列上限。
+tcgen05_shift	55	collector/端口/吞吐问题在本族已有测试，端到端多级卷积加 TMA 的收益未测。
+tcgen05_st	54	寄存器尾声可做任意缩放/偏置/激活，与仅决定累加的 scaleC 不等价；每八列约 55 cyc 是部件成本。
+tcgen05_wait	47	轻量读写未在本时序触发竞态，重 MMA 漏完成已有反例；不可证明普遍没有 hazard。
+tma_gather_scatter	47	所试 reduce 后 wait_group0 加删 proxy fence 的读取都对，跨代理的正式排序要求仍在。
+tma_gather_scatter	48	MoE I/O 用 CUDA core GEMM 验证，TCGEN 替换仅由布局证据支撑。
+vectorized_ldst	50	12.8 及更早工具不接受 sm_103a，本页比较为 13.2 与 13.0。
+vectorized_ldst	51	按行 gather 的读取已测，随后进 SMEM 再喂 TCGEN 的完整链未在本族重建。
+vectorized_ldst	52	整 MoE 的 gather/scatter 分段计时仍需在真正的融合流水中测。
+warp_reduction	52	router 占整 MoE 的绝对时间百分比缺 grouped/batched GEMM 完整样例。
+warp_reduction	53	对不符合收敛掩码和已退出 lane 的错误用法这里只给合同边界，没有共享 GPU 上直接运行的结论。
+tcgen05_mma	154	按 N 分每 CTA 只持一半累加列。在原先 full-N 用满 TMEM 的配置可由 1 到 2 blocks/SM，仍受其余资源限制。
+tcgen05_mma	155	收益需满足每侧 TMEM 容量、双 CTA cluster launch 和 multicast commit（两端 mask3），WS 不支持 group2。
+tcgen05_mma	156	共享 L2 已合并请求时 multicast 不省 DRAM；大 dense 的约 1.2 倍与每 SM 的 L2 读压力约 0.755 及协作执行相关，适用配置另核。

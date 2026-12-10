@@ -1,0 +1,788 @@
+{
+  "common_features": [
+    {
+      "field": "tmem",
+      "before": "Tensor Core storage separate from SMEM, allocated and freed by one full warp per CTA in a pair",
+      "after": "Group-2 allocation and release of TMEM, separate from SMEM, require one full warp from each CTA"
+    },
+    {
+      "field": "asynchronous_execution",
+      "before": "MMA commit signals an mbarrier, and TMEM loads and stores have separate completion waits",
+      "after": "tcgen05.commit tracks MMA completion via mbarrier, and TMEM loads/stores use wait::ld/wait::st"
+    }
+  ],
+  "execution_qualifiers": [
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_mxfp8_qkv/root.yaml",
+      "unit": "cta",
+      "first_pass": "One block in a launch grid owns smem and explicitly allocates tmem columns",
+      "final": "One block in a launch grid owns smem and can allocate tmem columns on tcgen05 paths"
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_mxfp8_qkv/root.yaml",
+      "unit": "thread",
+      "first_pass": "One warp lane with private register values that may spill at compile time",
+      "final": "One warp lane owns logical register values whose physical count and spills depend on compilation"
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/gemm/dense/bf16_nvfp4_gemm/root.yaml",
+      "unit": "cta",
+      "first_pass": "One block on one SM owns dynamic smem for tiles and barriers and allocates tmem for accumulators",
+      "final": "One block on one SM can stage tiles and barriers in smem and allocate tmem for tcgen05 accumulators"
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/gemm/dense/bf16_nvfp4_gemm/root.yaml",
+      "unit": "thread",
+      "first_pass": "One CTA thread holds its operands and accumulators in private register storage",
+      "final": "One CTA thread can hold operands and accumulators in private register storage"
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/gemm/grouped/fp8_scaled_grouped_gemm/root.yaml",
+      "unit": "cta",
+      "first_pass": "A block of whole warps resides on one SM and owns smem stages and tmem accumulator slots",
+      "final": "A block of whole warps on one SM stages in smem and can allocate tmem accumulators on tcgen05 paths"
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/root.yaml",
+      "unit": "cluster",
+      "first_pass": "CTAs co-scheduled in one GPC use cluster barriers and peer smem within the launch-time cluster",
+      "final": "Two CTAs in one GPC can use cluster barriers and peer smem, while default launches are unclustered"
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/mla/mla_absorbed_fp8/root.yaml",
+      "unit": "cta",
+      "first_pass": "One SM hosts a 256-thread attention or 128-thread combine block with smem and optional group-1 tmem",
+      "final": "256-thread attention CTAs can use dynamic smem and group-1 tmem, 128-thread combine uses neither"
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/mla/mla_absorbed_fp8/root.yaml",
+      "unit": "warp",
+      "first_pass": "32 CTA threads perform shuffle reductions and collective tcgen05.ld and tcgen05.st",
+      "final": "32 CTA threads reduce with SIMT shuffles or access tmem collectively with tcgen05.ld/st"
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/mla/mla_expanded_fp8/root.yaml",
+      "unit": "cta",
+      "first_pass": "One block on one SM owns dynamic smem, mbarriers and a tmem allocation",
+      "final": "One block on one SM can stage in dynamic smem, use mbarriers and allocate tmem for tcgen05"
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/mla/mla_expanded_fp8/root.yaml",
+      "unit": "sm",
+      "first_pass": "One SM supplies smem, tmem and Tensor Cores to its resident CTA in the persistent kernel",
+      "final": "Each SM supplies smem, tmem and Tensor Cores to one persistent CTA in queued mode"
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/mla/mla_nvfp4/root.yaml",
+      "unit": "cta",
+      "first_pass": "Main blocks use 512 threads, 189440 bytes of smem and 512 tmem columns, combine blocks 256 threads",
+      "final": "512-thread main CTAs use 189440 B smem and 512 tmem columns, 256-thread combine uses no dynamic smem"
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/moe/bf16_fused_moe/root.yaml",
+      "unit": "cta",
+      "first_pass": "One SM hosts a block with smem for stages and mbarriers, tmem for accumulators and named barriers",
+      "final": "One block on one SM can stage in smem, sync via mbarriers and named barriers, and accumulate in tmem"
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/moe/fp8_scaled_fused_moe/root.yaml",
+      "unit": "cta",
+      "first_pass": "One block of whole warps on one SM owns smem with mbarrier slots and allocates tcgen05 tmem",
+      "final": "One block of warps on one SM can stage in smem, use mbarriers and allocate tmem on tcgen05 paths"
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/sparse_attention/dual_cache_latent_bf16/root.yaml",
+      "unit": "cta",
+      "first_pass": "One block owns dynamic smem and CTA-scoped tmem and synchronizes its threads with __syncthreads()",
+      "final": "One block shares dynamic smem, synchronizes via __syncthreads() and can allocate tmem for tcgen05"
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_indexed_latent_fp8/root.yaml",
+      "unit": "cluster",
+      "first_pass": "The H128 D576 path pairs two CTAs for group-2 tmem and TMA multicast within one GPC",
+      "final": "Only H128 D576 pairs CTAs in one GPC for group-2 tmem and TMA multicast, other kernels use one CTA"
+    }
+  ],
+  "root_hashes": [
+    {
+      "root": "schema_template/examples/fa4_decode/root.yaml",
+      "before_review": "ff39febd51995a4515991fd3010152e2a8b9f4a71591d54e0511168f35ffc167",
+      "final": "c167dbfc06fbe76c871a9b170c709b314cdbc9ad23834714a3258b36697a00cb",
+      "version": 13
+    },
+    {
+      "root": "schema_template/examples/fa4_prefill/root.yaml",
+      "before_review": "0c22b637f9e15f3c5bf9f3cd864dc0a3f0252c3bc9ecc0dfccd1c015896f07ce",
+      "final": "702329c62f1424f56aa54c1cb6cd5793cc41217f4205f9ddf6425542b6d553c5",
+      "version": 10
+    },
+    {
+      "root": "schema_template/examples/gdn_prefill/root.yaml",
+      "before_review": "d56bc989f540d184ca68e26dea5621252eb652c5ba1017c44094229ed444c73d",
+      "final": "c7798ef6433b8e4224953affa9655f30a9994f7eb9fea0ccddb665ac3d3bf232",
+      "version": 11
+    },
+    {
+      "root": "schema_template/examples/qsa_prefill/root.yaml",
+      "before_review": "2b05869624d3fe356c9d7fe87f4462b59611437188568e4e3b396e1327a6f5d6",
+      "final": "926a753a6b8062900a541b498fc118a1c0730ddcb1dc1cb3821dc3dce6d5eecc",
+      "version": 14
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_bf16/root.yaml",
+      "before_review": "8a7d09c7a832a1282822721118d11a1efa5b01039f980b8760f0b52e5b617255",
+      "final": "0bbda3de0909f87c32c4a0d95cd9341bfaf458d3759f0b58a7bf90eb0fb9344a",
+      "version": 6
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_fp8_per_token_head/root.yaml",
+      "before_review": "3443c5abf6e1f63f300a22bb887038acf09fef811c16073e783e52f7cf64db54",
+      "final": "4d98f76284ae093573587815699f0f768df4a09680db5cc9a617ccd5f64a58e9",
+      "version": 7
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_mxfp8_qkv/root.yaml",
+      "before_review": "2fb4ae4af69a4ca4e58322de835f3ebb58544852f6c318aba5cbd33f7a9f5a02",
+      "final": "3efb12a9afc7b7235870198661113cb23ebedd74b638836a367ea753ed32fa52",
+      "version": 10
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/gemm/dense/bf16_nvfp4_gemm/root.yaml",
+      "before_review": "ee6e0abcf2262a312ccf6f5c567a44de884966b78dea4701e817bf652ab063ea",
+      "final": "78bb276d8fff3b8f2f14758843967482343e53647864651b71c9a2bead9aa046",
+      "version": 4
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/gemm/grouped/fp8_scaled_grouped_gemm/root.yaml",
+      "before_review": "0be0014794f36aa4731319c320112069106eb2189c780d74d2e252f3d550bb44",
+      "final": "306aae3bbb1ac3c27900476870cb46c7c48410a99a01a1f0b5d3979b9f180c04",
+      "version": 8
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/root.yaml",
+      "before_review": "7b7cc8148855b72185409deb3527b8252eea323102280064bbd9939070088dcf",
+      "final": "4d33987828b1df82a84258d0bf97490f3a29ce22a40e95e78537485cd717d718",
+      "version": 7
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/linear_attention/gdn_conv_mtp_bf16_state_bf16/root.yaml",
+      "before_review": "2cd4adeac46e7022d2390f2d08bd9450eb0c39a99d60fb930652238956982aac",
+      "final": "74278f88322e18895843b348d5bf80a38137370b8118c13db067cba502c820f2",
+      "version": 5
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/linear_attention/gdn_prefill_bf16_state_bf16/root.yaml",
+      "before_review": "b29e70f2b72a96514c37efb9659e31359f47b9a1a30253a21d5729cceed05c67",
+      "final": "3057769df014a7f89bcc881bc30a41cec07082e67a7f4f1ca21dd6cdc38bdf60",
+      "version": 5
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/linear_attention/kda_raw_prefill_state_bf16/root.yaml",
+      "before_review": "3dfefc606fe00c2f4bf9948994fbde043c59d2b6c150359f9102f15152588f59",
+      "final": "632923eddc5fa48ca565692391c573557f7c8eda5536686f6acd21c151450b8b",
+      "version": 6
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/mla/mla_absorbed_fp8/root.yaml",
+      "before_review": "9988cca4e50a9011bf621e5163914e5c82fe653ec28db3c8566f9e46893a99d0",
+      "final": "11c9d83954c8b15320be6ed751710c4d18544a2264975812f2c3e45a47d1cb47",
+      "version": 7
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/mla/mla_expanded_fp8/root.yaml",
+      "before_review": "066bcab8ce670aac3b1cc2ed4b1dee45ead7709a27faec9c997b7e4498c01850",
+      "final": "c0491e3c7f4702700b53c2f195abef21ea00d350aa3470414f43cd96bef967b9",
+      "version": 8
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/mla/mla_nvfp4/root.yaml",
+      "before_review": "bdfa7d56a0c9245a9ab399bfee7af6b8b762ba00edddc09870d5983062d4cc61",
+      "final": "96d8aa789ad6582e928a353cb0200db47cbbd8b01c22b4ba0236527a559cb092",
+      "version": 5
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/moe/bf16_fused_moe/root.yaml",
+      "before_review": "7e129f2cdab54ba0ddfe03cd909d2c0cb4856bcd83e177c2fd72a3f119e9df24",
+      "final": "58ec43afd0c4ae0c9d112866af469cb3cf630186285b3b83d391962699bde6a8",
+      "version": 7
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/moe/fp8_scaled_fused_moe/root.yaml",
+      "before_review": "70ffd186d663f0b49a8e2bcca826f7ce4b2351a5c74fd0a5606c009003f2366e",
+      "final": "e9846847af09e05663a1df497633dc2a0f344033d866ad8088b488bafb136955",
+      "version": 5
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/moe/nvfp4_fused_moe/root.yaml",
+      "before_review": "407ffca8d1d386d74ccd93fd668e3730bfa60b612412902f3acc210c64801762",
+      "final": "0d1dd8bce390aacf74b4252b92df69af0f6e45440da539353e5997d4fa92a961",
+      "version": 7
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/sparse_attention/dual_cache_latent_bf16/root.yaml",
+      "before_review": "87832a85c9546471e0114014ce843428a8ecbacc8b72bbaa40585f18bb05eb46",
+      "final": "312433d4a6954596011e9c0f6e073658a2758e0e5310b919528e38a60f4dcd5c",
+      "version": 7
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_indexed_latent_fp8/root.yaml",
+      "before_review": "d4869b7912a01ed0b5cbf21b459213c86500d1acde043d401d491e27d1dc9244",
+      "final": "12e5794ae3e57eda7b74f6460b149209936a31f1803b1de5e40db4502a890a21",
+      "version": 7
+    },
+    {
+      "root": "schema_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_latent_mxfp8_nvfp4/root.yaml",
+      "before_review": "08a68719a6ec95d81cc245f24ad4672814ecb876e1ee1aa737406ac7f24dae66",
+      "final": "57df18714f5517c0fc7659722703695af5bf986da6ba19974345b1648dc25cca",
+      "version": 6
+    }
+  ],
+  "graphs_before_review": [
+    {
+      "file": "schema_template/examples/fa4_decode/q1_global.png",
+      "graphviz_input_sha256_before_and_after": "48bc2ab3fced77f6280a0202a08226f0de7381707e1e91fb1f0c784e8b725bd0",
+      "png_chunks_excluding_KernelSchema_text_sha256_before_and_after": "fd5f9a021f36e121e47236b54713150bbda5909a56e6b70b995944c72330951c",
+      "before_sha256": "4b1729948931d142f1763635d7bc0f8784b5e7c81341d985c649bb3ef2302dbc",
+      "after_sha256": "09184f08bd1a720cedca91bcdb1a46b8eb05d2025ac02380bf317a6b5452eaca",
+      "effective_identity": "d475dcdb5db9005ff716ee0917f1d762daa5097d8e041e2ef71bcab8d11cb6ca",
+      "source_manifest": {
+        "q1_global.yaml": "b05dab5a28b140eebcbddf1aefa2b035e783c1cc0858452d6e643f96f94551c0",
+        "root.yaml": "ff39febd51995a4515991fd3010152e2a8b9f4a71591d54e0511168f35ffc167"
+      }
+    },
+    {
+      "file": "schema_template/examples/fa4_decode/q4_cluster.png",
+      "graphviz_input_sha256_before_and_after": "4183fb52050fddc6752db144c464f24a1c50d034b09803681c56624d492de9f1",
+      "png_chunks_excluding_KernelSchema_text_sha256_before_and_after": "4b4ace92b58ae8d24e65da455b761bf90f6d7bc2e0ee1a1bf82fe9bc37a3586f",
+      "before_sha256": "4548b92a9aa00518897f1eb33a77f2c750c914e831452f60aa0246e83627f0c6",
+      "after_sha256": "8b339fd66b468059836efe1fb5b7b1c8fa7a8316aef9e26faa91df335fbb4cf2",
+      "effective_identity": "3675085f84af435a38ec9b341bdc12c47b938b5eb7dfdd470b701d4210204a66",
+      "source_manifest": {
+        "q4_cluster.yaml": "fd197284453f0e0037f31eef71e998f5a383692135519b2c595dcead92be6b19",
+        "root.yaml": "ff39febd51995a4515991fd3010152e2a8b9f4a71591d54e0511168f35ffc167"
+      }
+    },
+    {
+      "file": "schema_template/examples/fa4_decode/q4_direct.png",
+      "graphviz_input_sha256_before_and_after": "f08d2f3e155bb00844d3f9366323f4e686b54a116713953203cdf3e7ecaf2316",
+      "png_chunks_excluding_KernelSchema_text_sha256_before_and_after": "6011dd79f726f69bb957403bf8fbd18d544b0257f0d65c568c94de0d16b2e7d0",
+      "before_sha256": "a20d620138c66f3d727ee9a25af123a02f504579922610cb0097696f1ee4d6ec",
+      "after_sha256": "0c62225a4a2138088436654b45252fd0fbbd41f638d12c3dcd92512bda1eb192",
+      "effective_identity": "49cca808a4df6d638863551c2babd9e38c1b27c938de67c175842bc26fd84845",
+      "source_manifest": {
+        "q4_direct.yaml": "912f5bd29d36b49b29274cf1397bc782434391be75a7d1a3f037a1a0426c6ec0",
+        "root.yaml": "ff39febd51995a4515991fd3010152e2a8b9f4a71591d54e0511168f35ffc167"
+      }
+    },
+    {
+      "file": "schema_template/examples/fa4_decode/root.png",
+      "graphviz_input_sha256_before_and_after": "a60319281b4a5eb7bd214730a0b3f00fbe507b14b951cd9deb50d8d8d98ff461",
+      "png_chunks_excluding_KernelSchema_text_sha256_before_and_after": "4ec8fff751a7f0e73d1af07f8bde8d1bc35fb1393b12d57a24f8dbc3155cac69",
+      "before_sha256": "54e72f215b6b34f999248dcd4acc98ec3a59fe57d1c35e6e4d30e8852a8e8652",
+      "after_sha256": "ef2d613afdc1eaee8dac0d96728e71e6cc8c06526d4aff17a506aa0fa941c53b",
+      "effective_identity": "cc1b14e0f608574b25d0f3a7e46528fa05f7529cdb37653a625634745a4ddd8f",
+      "source_manifest": {
+        "root.yaml": "ff39febd51995a4515991fd3010152e2a8b9f4a71591d54e0511168f35ffc167"
+      }
+    },
+    {
+      "file": "schema_template/examples/fa4_prefill/packed_persistent.png",
+      "graphviz_input_sha256_before_and_after": "58bd793347b8fca5fc9b80aaf747514ffd7538a8543b66b0bb0782eccd36c7fe",
+      "png_chunks_excluding_KernelSchema_text_sha256_before_and_after": "67d8b0c82708d44216ac159ee0d5a0838e74b80d6dc5a508be8a4314e3b1b44b",
+      "before_sha256": "22b6ea5ac2887e15d19712df704af161cb9f3607a547512ef7ffbf7a2a52f10c",
+      "after_sha256": "2551e1a85fa09d6d09eff62a0c1a070ecfeab4c56ad0c3947041e4b461cdecdb",
+      "effective_identity": "33bd2bc2fe93274e2161bd2d5c86c85eb302a47545316e9393b075d3ca006108",
+      "source_manifest": {
+        "packed_persistent.yaml": "1fcbd23a14075e62c01b878f6bdef99adec2927eae0b3f161770d788c95467ce",
+        "root.yaml": "0c22b637f9e15f3c5bf9f3cd864dc0a3f0252c3bc9ecc0dfccd1c015896f07ce"
+      }
+    },
+    {
+      "file": "schema_template/examples/fa4_prefill/root.png",
+      "graphviz_input_sha256_before_and_after": "6c58a41d9db87e5b1ea8fa2bb0fd8914b0b62e661670adacdec720d5cda23bcf",
+      "png_chunks_excluding_KernelSchema_text_sha256_before_and_after": "455f4b246fdf85567c76e92a4ac024d141f92107f973a790a62677d8f8508816",
+      "before_sha256": "6500cc04b57448157d3cca225c869d48880d1f05cc46441c52416f48caaa4dce",
+      "after_sha256": "c2756cfef6fee4de5768b0a165f23ac38e8ef557069d1a945213b418d22d5a87",
+      "effective_identity": "ec9a136e84e3497aa2b569c0cd2f52747d7db09c0491b3eb6b46723a2cf6c5f5",
+      "source_manifest": {
+        "root.yaml": "0c22b637f9e15f3c5bf9f3cd864dc0a3f0252c3bc9ecc0dfccd1c015896f07ce"
+      }
+    },
+    {
+      "file": "schema_template/examples/fa4_prefill/split_kv.png",
+      "graphviz_input_sha256_before_and_after": "6d81e88ba02bc6e66c050a1f92f8fcba9b737e2cf3cf33d35ab5763d12a03253",
+      "png_chunks_excluding_KernelSchema_text_sha256_before_and_after": "0ad40279356d098ec0844f7322d65b8d48a161850585b46a978d5284fe7d71bb",
+      "before_sha256": "29d73ff69577cbe9a02e18a29e948f497cdb1aa6af92232a512e808504dd276f",
+      "after_sha256": "a720debfa7b2a2dc78d02093f9ae7c3c346c85899afa9ad4250c232463ce3131",
+      "effective_identity": "9901a24dee89c75a64e5c60eba6db31817b02fd4f0465167597393119fe76178",
+      "source_manifest": {
+        "root.yaml": "0c22b637f9e15f3c5bf9f3cd864dc0a3f0252c3bc9ecc0dfccd1c015896f07ce",
+        "split_kv.yaml": "0d95d58eceee01a648183d7962379056350fce147ece23a499a3191f7a81e6db"
+      }
+    },
+    {
+      "file": "schema_template/examples/gdn_prefill/root.png",
+      "graphviz_input_sha256_before_and_after": "30839f84af593da01f3a8bbe8f35260c0c76f924d856b747722aa4b819b3dd13",
+      "png_chunks_excluding_KernelSchema_text_sha256_before_and_after": "e842608a3ef015d1e9e3c1b609ff3a01753e8652f33441d346a72beeea4065b8",
+      "before_sha256": "400fb8e7da951a4594f148a8d23b3be58f291e14e104746a35b44aa1997cbfcf",
+      "after_sha256": "9efc73a7088703bffc860caafa7ac590e71e9cea95b707e50de032304ccff4b5",
+      "effective_identity": "d75279b2d8fe3da047cc99526c69c54f9fd3e1588beac9505c2acb7db9414f97",
+      "source_manifest": {
+        "root.yaml": "d56bc989f540d184ca68e26dea5621252eb652c5ba1017c44094229ed444c73d"
+      }
+    },
+    {
+      "file": "schema_template/examples/qsa_prefill/root.png",
+      "graphviz_input_sha256_before_and_after": "9c34f81aada125b29ac948f70a0507c53c6497130972c974268910d87e5b643d",
+      "png_chunks_excluding_KernelSchema_text_sha256_before_and_after": "2c7d33c2b32628512f7f4809f87f5b5dea3bdd55c47fbc82f4d5ccbcec3f68ed",
+      "before_sha256": "3e4487c022f78b33e45fb09217a37b84cf22a7ecca7ce1776515a0bd27e4a0cf",
+      "after_sha256": "5316e89eb891126f97349df94ca9ae823270f127171af6c87cb9571a352bc039",
+      "effective_identity": "633f6155f16fc79c8f0bc847f1b1fc03a38c4f6535bf54d97ef843720b0f3c19",
+      "source_manifest": {
+        "root.yaml": "2b05869624d3fe356c9d7fe87f4462b59611437188568e4e3b396e1327a6f5d6"
+      }
+    }
+  ],
+  "review_base_artifacts": {
+    "data.md": "8df9ec9732e84534c827f00126a0f583af659987906a962d5f69fc33bd80ee96",
+    "data_checks.json": "86d2bd71a3818f9348e03b1a06da622f76b2396b1ac076fcb74821ee048c2f1d",
+    "data_diff.patch": "2578bd11ea852c0074a86a30b500585c8c457012d7b5b106bd2b9d8a45c4bd3e",
+    "data_effective.json": "aac64512c885a4be02d91bf9e5ed0b4d090896bb529dfa5c77b110d85e61d849",
+    "data_execution.json": "95d43ba1b021cdcc5c55d1740b2830818e09114dfe2baa6978c4cfab4550653d",
+    "data_fields.json": "5256d2c92edc76665bf5b1726130b2c82343f9aabe9be6a53f9ffc90f121031d",
+    "data_figures.json": "31489bcbfeefa51788fa3a52d78fca7d6759a0b7301798aa1d038c4e88448575"
+  },
+  "fixed_source_recheck": [
+    {
+      "case": "fmha_mxfp8_qkv",
+      "units": [
+        "cta",
+        "thread"
+      ],
+      "scope_checked": "Register-backed mma.sync is available alongside group-1 tcgen05 allocation. Register use varies by instantiation.",
+      "fixed_revision": "24d2b3d3ca9d4907c4e7efd9607cf78cfb1a52b2",
+      "anchors": [
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_mxfp8_qkv/candidate/fmha_common.cuh",
+          "line": 506,
+          "excerpt": "\"mma.sync.aligned.m16n8k32.row.col.f32.e4m3.e4m3.f32 \""
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_mxfp8_qkv/candidate/fmha_tcg_ptx.cuh",
+          "line": 54,
+          "excerpt": "asm volatile(\"tcgen05.alloc.cta_group::1.sync.aligned.shared::cta.b32 [%0], %1;\\n\" ::\"r\"("
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/fmha/fmha_mxfp8_qkv/candidate/fmha_tcg.cuh",
+          "line": 71,
+          "excerpt": "// 176 registers against <128,0,2,false>'s 184, so the TMA variant is the cheaper"
+        }
+      ]
+    },
+    {
+      "case": "bf16_nvfp4_gemm",
+      "units": [
+        "cta",
+        "thread"
+      ],
+      "scope_checked": "Register MMA fallback and tcgen05 paths have different accumulator storage.",
+      "fixed_revision": "484902855fe7be82a74fe7c394503d1d7d222dbb",
+      "anchors": [
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/dense/bf16_nvfp4_gemm/candidate/kernels.cu",
+          "line": 74,
+          "excerpt": "\"mma.sync.aligned.m16n8k16.row.col.f32.bf16.bf16.f32 \""
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/dense/bf16_nvfp4_gemm/candidate/kernels.cu",
+          "line": 384,
+          "excerpt": "asm volatile(\"tcgen05.alloc.cta_group::1.sync.aligned.shared::cta.b32 [%0], %1;\" ::\"r\"(dst_smem),"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/dense/bf16_nvfp4_gemm/candidate/kernels.cu",
+          "line": 2446,
+          "excerpt": "asm volatile(\"tcgen05.alloc.cta_group::2.sync.aligned.shared::cta.b32 [%0], %1;\" ::\"r\"("
+        }
+      ]
+    },
+    {
+      "case": "fp8_scaled_grouped_gemm",
+      "units": [
+        "cta"
+      ],
+      "scope_checked": "The fallback translation unit issues register mma.sync. The UMMA translation unit allocates TMEM.",
+      "fixed_revision": "24d2b3d3ca9d4907c4e7efd9607cf78cfb1a52b2",
+      "anchors": [
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped/fp8_scaled_grouped_gemm/candidate/fp8gg.cu",
+          "line": 87,
+          "excerpt": "\"mma.sync.aligned.m16n8k32.row.col.f32.e4m3.e4m3.f32 \""
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped/fp8_scaled_grouped_gemm/candidate/fp8gg_umma.cu",
+          "line": 344,
+          "excerpt": "asm volatile(\"tcgen05.alloc.cta_group::1.sync.aligned.shared::cta.b32 [%0], %1;\""
+        }
+      ]
+    },
+    {
+      "case": "fp8_mxfp4_grouped_gemm_masked",
+      "units": [
+        "cluster"
+      ],
+      "scope_checked": "FMGGM_MCAST defaults to zero and gates the clustered launch of the main kernel. The optional fmggm_kernel2sm has a separate build guard and defaults to an inactive runtime selection. The opt-in FMGGM_KERNEL=2sm also requires N divisible by 256 and an even SM count.",
+      "fixed_revision": "484902855fe7be82a74fe7c394503d1d7d222dbb",
+      "anchors": [
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/candidate/kernel.cu",
+          "line": 101,
+          "excerpt": "#define FMGGM_MCAST 0"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/candidate/kernel.cu",
+          "line": 104,
+          "excerpt": "#define FMGGM_BK256 0      // 1 = BLOCK_K 256 with 3 stages (halves per-stage overhead)"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/candidate/kernel.cu",
+          "line": 2813,
+          "excerpt": "#define FMGGM_FORCE1CTA FMGGM_BK256   // BK256 variant builds only the 1-CTA kernel"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/candidate/kernel.cu",
+          "line": 2816,
+          "excerpt": "#if !FMGGM_FORCE1CTA"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/candidate/kernel.cu",
+          "line": 2817,
+          "excerpt": "extern \"C\" __global__ void __launch_bounds__(THREADS, 1) __cluster_dims__(2, 1, 1)"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/candidate/kernel.cu",
+          "line": 3284,
+          "excerpt": "g_use_2sm = 0;"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/candidate/kernel.cu",
+          "line": 3289,
+          "excerpt": "g_use_2sm = 0;"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/candidate/kernel.cu",
+          "line": 3292,
+          "excerpt": "if (strcmp(kv, \"2sm\") == 0 && N % 256 == 0 && g_num_sms % 2 == 0) g_use_2sm = 1;"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/candidate/kernel.cu",
+          "line": 3372,
+          "excerpt": "#if !FMGGM_FORCE1CTA"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/candidate/kernel.cu",
+          "line": 3374,
+          "excerpt": "e = cudaLaunchKernel(reinterpret_cast<const void*>(fmggm_kernel2sm),"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/candidate/kernel.cu",
+          "line": 3381,
+          "excerpt": "#if FMGGM_MCAST"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/candidate/kernel.cu",
+          "line": 3397,
+          "excerpt": "cattrs[0].val.clusterDim.x = 2;"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/gemm/grouped_masked/fp8_mxfp4_grouped_gemm_masked/candidate/kernel.cu",
+          "line": 3435,
+          "excerpt": "e = cudaLaunchKernel(reinterpret_cast<const void*>(FMGGM_MAIN_KERNEL),"
+        }
+      ]
+    },
+    {
+      "case": "mla_absorbed_fp8",
+      "units": [
+        "cta",
+        "warp"
+      ],
+      "scope_checked": "SIMT shuffles and warp-collective TMEM accesses belong to different routes. Attention can allocate dynamic SMEM and group-1 TMEM. The 128-thread combine launches request zero dynamic SMEM and use no tcgen05.",
+      "fixed_revision": "484902855fe7be82a74fe7c394503d1d7d222dbb",
+      "anchors": [
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_absorbed_fp8/candidate/kernel_simt.cuh",
+          "line": 123,
+          "excerpt": "for (int s = 16; s > 0; s >>= 1) partial += __shfl_xor_sync(0xffffffffu, partial, s);"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_absorbed_fp8/candidate/kernel_simt.cuh",
+          "line": 177,
+          "excerpt": "mla_v0_kernel<<<(unsigned)blocks, kWarpsPerBlock * kWarp, 0, stream>>>("
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_absorbed_fp8/candidate/kernel_tcgen.cuh",
+          "line": 578,
+          "excerpt": "// tcgen05.ld/.st are warp-synchronous, so the rescale decision is reduced"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_absorbed_fp8/candidate/cuda_primitives.cuh",
+          "line": 186,
+          "excerpt": "asm volatile(\"tcgen05.alloc.cta_group::1.sync.aligned.shared::cta.b32 [%0], %1;\" ::"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_absorbed_fp8/candidate/dispatch.cuh",
+          "line": 231,
+          "excerpt": "kernel<<<grid, mla_v1::NTHREADS, mla_v1::SMEM_TOTAL, stream>>>(p);"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_absorbed_fp8/candidate/dispatch.cuh",
+          "line": 241,
+          "excerpt": "mla_v1::mla_combine_d512<<<cgrid, 128, 0, stream>>>(p);"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_absorbed_fp8/candidate/dispatch.cuh",
+          "line": 259,
+          "excerpt": "mla_v1::mla_combine_d8<<<cgrid, 128, 0, stream>>>(p);"
+        }
+      ]
+    },
+    {
+      "case": "mla_expanded_fp8",
+      "units": [
+        "cta",
+        "sm"
+      ],
+      "scope_checked": "TMEM allocation belongs to the tensor path. The persistent queued main kernel uses one CTA per SM. The bootstrap and prep kernels use their own launch plans.",
+      "fixed_revision": "24d2b3d3ca9d4907c4e7efd9607cf78cfb1a52b2",
+      "anchors": [
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_expanded_fp8/candidate/solution.py",
+          "line": 167,
+          "excerpt": "\"tcgen05.alloc.cta_group::1.sync.aligned.shared::cta.b32 [%0], %1;\" ::\"r\"(dst_smem),"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_expanded_fp8/candidate/solution.py",
+          "line": 320,
+          "excerpt": "__global__ void v16_prep_kernel(const uint8_t* __restrict__ src,"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_expanded_fp8/candidate/solution.py",
+          "line": 743,
+          "excerpt": "__global__ __launch_bounds__(384, 1) void mla_fp8_kernel("
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_expanded_fp8/candidate/solution.py",
+          "line": 1995,
+          "excerpt": "// V-c1: PERSISTENT grid - queued mode uses one CTA per SM (1 CTA/SM is"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_expanded_fp8/candidate/solution.py",
+          "line": 1998,
+          "excerpt": "// and order proofs carry over); bootstrap mode (items <= 1.5x NSM)"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_expanded_fp8/candidate/solution.py",
+          "line": 2008,
+          "excerpt": "const int64_t grid_items = (items * 2 <= nsm_l * 3) ? items : nsm_l;"
+        }
+      ]
+    },
+    {
+      "case": "mla_nvfp4",
+      "units": [
+        "cta"
+      ],
+      "scope_checked": "The main kernel allocates 512 TMEM columns (480 used) and requests 189440 bytes of dynamic SMEM. Combine requests 256 threads and zero dynamic SMEM.",
+      "fixed_revision": "484902855fe7be82a74fe7c394503d1d7d222dbb",
+      "anchors": [
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_nvfp4/candidate/kernel.cu",
+          "line": 4,
+          "excerpt": "__global__ __launch_bounds__(512) __cluster_dims__(2,1,1) void"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_nvfp4/candidate/kernel.cu",
+          "line": 182,
+          "excerpt": "// TMEM alloc (512 columns, 480 used)"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_nvfp4/candidate/kernel.cu",
+          "line": 186,
+          "excerpt": "asm volatile(\"tcgen05.alloc.cta_group::2.sync.aligned.shared::cta.b32 [%0], %1;\" :: \"r\"(tmem_allocation_slot), \"r\"(512) : \"memory\");"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_nvfp4/candidate/launch.cu",
+          "line": 472,
+          "excerpt": "config.dynamicSmemBytes = 189440u;"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_nvfp4/candidate/combine_launch.cu",
+          "line": 86,
+          "excerpt": "dim3 block(256u, 1u, 1u);"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/mla/mla_nvfp4/candidate/combine_launch.cu",
+          "line": 91,
+          "excerpt": "config.dynamicSmemBytes = 0u;"
+        }
+      ]
+    },
+    {
+      "case": "bf16_fused_moe",
+      "units": [
+        "cta"
+      ],
+      "scope_checked": "CTA storage and synchronization are available by role. The grouped tensor path uses tcgen05 and records its own completion barriers.",
+      "fixed_revision": "484902855fe7be82a74fe7c394503d1d7d222dbb",
+      "anchors": [
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/moe/bf16_fused_moe/candidate/kernel.cuh",
+          "line": 416,
+          "excerpt": "const auto pull_mbarrier = &shared_storage.dispatch_barriers[warp_idx];"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/moe/bf16_fused_moe/candidate/kernel_helpers.cuh",
+          "line": 1685,
+          "excerpt": "\"tcgen05.mma.cta_group::2.kind::f16 [%0], %1, %2, %3, p; \\n\\t\""
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/moe/bf16_fused_moe/candidate/kernel_helpers.cuh",
+          "line": 1852,
+          "excerpt": "asm volatile(\"tcgen05.commit.cta_group::1.mbarrier::arrive::one.shared::cluster.b64 [%0];\" ::"
+        }
+      ]
+    },
+    {
+      "case": "fp8_scaled_fused_moe",
+      "units": [
+        "cta"
+      ],
+      "scope_checked": "The register MMA path does not allocate an accumulator in TMEM. tcgen05 paths carry explicit allocation.",
+      "fixed_revision": "484902855fe7be82a74fe7c394503d1d7d222dbb",
+      "anchors": [
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/moe/fp8_scaled_fused_moe/candidate/moe_kernel.cu",
+          "line": 96,
+          "excerpt": "asm(\"mma.sync.aligned.m16n8k32.row.col.f32.e4m3.e4m3.f32 \""
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/moe/fp8_scaled_fused_moe/candidate/moe_kernel.cu",
+          "line": 1782,
+          "excerpt": "asm volatile(\"tcgen05.alloc.cta_group::1.sync.aligned.shared::cta.b32 [%0], %1;\" ::\"r\"(dst_smem), \"r\"(ncols));"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/moe/fp8_scaled_fused_moe/candidate/moe_kernel.cu",
+          "line": 1859,
+          "excerpt": "asm volatile(\"tcgen05.alloc.cta_group::2.sync.aligned.shared::cta.b32 [%0], %1;\" ::\"r\"(dst_smem), \"r\"(ncols));"
+        }
+      ]
+    },
+    {
+      "case": "dual_cache_latent_bf16",
+      "units": [
+        "cta"
+      ],
+      "scope_checked": "The root uses warp mma.sync. The candidate also has tcgen05 group-1 and group-2 paths that explicitly allocate TMEM.",
+      "fixed_revision": "24d2b3d3ca9d4907c4e7efd9607cf78cfb1a52b2",
+      "anchors": [
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/dual_cache_latent_bf16/candidate/dsv4_kernel.cu",
+          "line": 157,
+          "excerpt": "asm volatile(\"mma.sync.aligned.m16n8k16.row.col.f32.bf16.bf16.f32 \""
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/dual_cache_latent_bf16/candidate/dsv4_kernel.cu",
+          "line": 1684,
+          "excerpt": "asm volatile(\"tcgen05.alloc.cta_group::1.sync.aligned.shared::cta.b32 [%0], %1;\" ::"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/dual_cache_latent_bf16/candidate/dsv4_kernel.cu",
+          "line": 1744,
+          "excerpt": "asm volatile(\"tcgen05.alloc.cta_group::2.sync.aligned.shared::cta.b32 [%0], %1;\" ::"
+        }
+      ]
+    },
+    {
+      "case": "paged_indexed_latent_fp8",
+      "units": [
+        "cluster"
+      ],
+      "scope_checked": "Only the heads-128, dimension-576 path requests a two-CTA cluster. The other attention and split launches use a singleton, and the merge is an ordinary launch.",
+      "fixed_revision": "484902855fe7be82a74fe7c394503d1d7d222dbb",
+      "anchors": [
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_indexed_latent_fp8/candidate/launch.cu",
+          "line": 120,
+          "excerpt": "cudaLaunchAttribute attr{};attr.id=cudaLaunchAttributeClusterDimension;attr.val.clusterDim={1,1,1};"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_indexed_latent_fp8/candidate/launch.cu",
+          "line": 124,
+          "excerpt": "aka_s4_split8_merge<<<tokens*heads,256,0,config.stream>>>(part,st,lengths,topk_lengths,reinterpret_cast<__nv_bfloat16*>(out.data_ptr()),heads,topk,s2);"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_indexed_latent_fp8/candidate/launch.cu",
+          "line": 147,
+          "excerpt": "bool tail=q.size(-1)==576;"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_indexed_latent_fp8/candidate/launch.cu",
+          "line": 150,
+          "excerpt": "bool cluster=tail && q.size(-2)==128;"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_indexed_latent_fp8/candidate/launch.cu",
+          "line": 179,
+          "excerpt": "attributes[0].val.clusterDim={cluster ? 2U : 1U,1,1};"
+        },
+        {
+          "path": "kernel_wiki/aka-cuda-operators-20261030/operators/sparse_attention/paged_indexed_latent_fp8/candidate/kernel_cluster.cu",
+          "line": 364,
+          "excerpt": "asm volatile(\"tcgen05.alloc.cta_group::2.sync.aligned.shared::cta.b32 [%0], %1;\" :: \"r\"(_tmem_hold), \"r\"(512) : \"memory\");"
+        }
+      ]
+    }
+  ],
+  "common_feature_anchors": {
+    "asynchronous_execution": [
+      {
+        "path": "gpu_wiki/programming/ptx/E80007-tensor-memory-allocation-and-completion.md",
+        "line": 3,
+        "fixed_revision": "8449967cfccdfaff38993e7434d4f5291a0bb480"
+      },
+      {
+        "path": "gpu_wiki/programming/ptx/E80007-tensor-memory-allocation-and-completion.md",
+        "line": 29,
+        "fixed_revision": "8449967cfccdfaff38993e7434d4f5291a0bb480"
+      }
+    ],
+    "tmem": [
+      {
+        "path": "gpu_wiki/hardware/nvidia/E10001-b300-hardware-specifications.md",
+        "line": 97,
+        "fixed_revision": "8449967cfccdfaff38993e7434d4f5291a0bb480"
+      },
+      {
+        "path": "gpu_wiki/hardware/nvidia/E10001-b300-hardware-specifications.md",
+        "line": 142,
+        "fixed_revision": "8449967cfccdfaff38993e7434d4f5291a0bb480"
+      },
+      {
+        "path": "gpu_wiki/programming/ptx/E80007-tensor-memory-allocation-and-completion.md",
+        "line": 11,
+        "fixed_revision": "8449967cfccdfaff38993e7434d4f5291a0bb480"
+      },
+      {
+        "path": "gpu_wiki/programming/ptx/E80007-tensor-memory-allocation-and-completion.md",
+        "line": 17,
+        "fixed_revision": "8449967cfccdfaff38993e7434d4f5291a0bb480"
+      }
+    ]
+  },
+  "execution_semantic_review": {
+    "original_overlong_summaries_reviewed": 56,
+    "additional_qualifier_edits": 15,
+    "preserved_original_registry_keys": true,
+    "raw_summary_limit_chars": 100
+  }
+}

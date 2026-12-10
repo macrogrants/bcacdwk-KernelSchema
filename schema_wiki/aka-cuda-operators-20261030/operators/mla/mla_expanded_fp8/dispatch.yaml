@@ -1,0 +1,44 @@
+designs:
+  root:
+    method: Persistent CTAs claim sorted query tiles, compute FP8 QK and PV, and write normalized BF16 output and optional log2 LSE
+    workload: Long queries with 2*items>3*SMs, no scatter, ready metadata and serialized calls on one device
+changes:
+  three_kv_slots:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::MAIN.Storage.k_ring
+        - DESIGN.Tile_pipeline::MAIN.Storage.v_ring
+        - DESIGN.Tile_pipeline::MAIN.ISSUER
+        - DESIGN.Tile_pipeline::MAIN.LOADER
+    workload: Scatter-sensitive paged KV traffic
+    details: Switch MODE0 from KVST=4 to 3 and 209920 to 168960 shared bytes. With KV and score rings both modulo three, PV completion at n-3 directly releases KV. Remove kv_free and change the reuse guard from n>=4 to n>=3.
+  head_major:
+    type: parameter
+    baselines:
+      root: DESIGN.Work_schedule::MAIN.Schedule.Strategy
+    workload: Scatter or any q_len<128
+    details: Keep host table order by head, request and heavy query tile first. Skip the descending stable KV-length sort. Output addresses and tiny-path rereads remain tied to item identity.
+  static_grid:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Schedule.Worker_assignment
+        - DESIGN.Tile_pipeline::MAIN.LOADER
+        - DESIGN.Tile_pipeline::MAIN.QUEUE
+    workload: At most 1.5 items per SM
+    details: Use one CTA per item. Remove refill, sentinel, queue resets and next-item Q prefetch. QUEUE initializes barriers only. SOFTMAX publishes slot zero and all roles release TMEM after their single item.
+  host_gates:
+    type: combination
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Schedule
+        - DESIGN.Tile_pipeline::MAIN.Storage.k_ring
+    workload: Scatter, short requests and low item count can coincide
+    details: Scatter always pairs three_kv_slots with head_major. Short requests alone pair head_major with four slots. Either slot count can use static_grid. Otherwise use the persistent queue.
+code_selects:
+  - details: Compute scatter independently as min(kv_heads*batch,SMs)*max(kv_len)*320*4 > 3*l2_bytes. Scatter selects KVST=3, otherwise 4. Disable LPT on scatter or any q_len<128. Set items=tiles_total*heads. Use grid=items at 2*items<=3*SMs, else grid=SMs.
+coverage:
+  - details:
+      - Forward fixes MODE0. For one KV tile and q_len<=32, a warp uses unquantized FP32 accumulation if every lane has row<32 and exclusive key bound <=32. Otherwise it uses E4M3 probabilities scaled by 256. MODE1 would prepare FP16 V and use FP16 P and three KV slots outside the public entry.
+      - Per-call host geometry and side-stream D2H synchronization preclude whole-call graph capture. Metadata must be ready before the copy. Shared pinned buffers, device table and queue require completion before reuse, including same-stream calls.

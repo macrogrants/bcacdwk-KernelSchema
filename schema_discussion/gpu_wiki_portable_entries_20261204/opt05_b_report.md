@@ -1,0 +1,22 @@
+# R05 B　编程栈、工具和案例技术复读
+
+本轮修改仓外预览的 81 个文件，含 63 个 Markdown（含示例说明）、15 个技术 TSV、3 个可执行主机示例。B 分区交 R06。没有向正式 wiki 安装或进行 Git 写操作。结论来自先封存的读者初答、固定原件、R18 对照及独立编译/复算。[初答](opt05_b_blind.md) · [带修前/修后 SHA 的完整文件清单](opt05_b_manifest.tsv)
+
+| 读者题 | 修后可直接得到的答案 | 复核与边界 |
+| --- | --- | --- |
+| FMHA 返回对象与舍入 | BF16/FP16 两种入口，给 LSE 缓冲时写 log2；未提供且要求配对则返回 (out,None)。缓冲是否写入与 return_lse 两维独立。FP8 per-token/head 原位 out、返回 None、传入的 sink/causal/window 由参考归一化重设。第二 key=−0.5 时 out=3.5，两个提前/延后舍入的错误参考得 3.515625。 | 原 PyTorch CPU 模型分别实跑 BF16/FP16 各四种缓冲×返回组合，另实跑三个 FP8 数值和忽略选项反例。[四组合](opt05_b_extra.log) · [FP8](opt05_b_source_run.log) |
+| 同一个 MoE token 的三道舍入 | FC1、加权激活、FC2 各先存 BF16 再恢复 FP32，各路合并取 FP32。原有 0.3 的正确/省首舍/后移 score 对照，新增各只省一处的两路对照。分数 .05/.30 正确 .384765625，漏第二次得 .3828125；.05/.35 正确 .4375，漏第三次得 .439453125。 | 原参考通过真实缓冲布局在 CPU 写 y，自写例给出错误控制。全负路由另外验证写零。[原计算](opt05_b_extra.py) · [实测](opt05_b_extra.log) |
+| MXFP4 尾行与 native | K32 分组、K64 的入口、K256 且 cc_major≥10 的 native、指令 K96 分属不同层。另增 K64 的后备 tile 分支。M129/N128/K256 把 A 第 129 行第 17 字节 0x42→0x62，点积 28→52，alpha=.25 且 C=D=2，16,384 个主体值全部 9，尾行 128 个值全部 15。 | 固定 CUDA 分派源码；原 CPU oracle 与仓内标量示例分别检所有元素。[复算](opt05_b_extra.log) |
+| 两个例 89、SM90 父门以及相同目标不同前端 | 恢复 59b61c60 的 128×128×768、固定 2×4×1 cluster，与 e8ecfad7 的两种 tile、动态 preferred/fallback 区分。e8ecfad7 64 个唯一有序 selector 行对应 R18 的 70 条修订记录，旧 37f3a01e 非对称 U8×S8 同样受 INT32 父 MajorB 门。CUTLASS DSL 4.4.0 在几何通过后仍拒 generic 103 与 103f，103a 产生对象；单独的教学 PTX 在同一装配器下 103 拒，103f/103a 均产生一处 0xb0。 | 8 次 CUDA 13.1.115 的 SM90 宿主模板实编覆盖两版 SS/RS 下 K/K 与 K/MN。手写教学 PTX 的三个目标重新组装/反汇编。DSL 分类由固定构建记录确定；均未执行 GPU kernel。[选择器](opt05_b_selector.log) · [PTX](opt05_b_targets.log) |
+| 500 个 active.max 窗口具体是什么输入 | FlashAttention 的 HD192-C04 实际 Q(1,256,16,128)、K/V(1,1280,4,128)；登记 hd 不覆盖实际头维。fwd 的 varlen 单标志不触发变长，blocksparse 与 block_sparse 不同。FlashInfer 单请求 prefill 展开 SQ/SK；MLA 的 B 来自参数，FIF-MLA-FP16-C02 为 74；full GQA 的 kv_splits=None、reduction=auto。FIF-GRP-MSK-NVF4-R03 两组而非登记四组。Triton reduce-R03 输入 8×1024×640、topk-R03 输入 6465×96。FlashMLA 同一 SQ731 的两个反向 SK1536/3584。CUTLASS 的 wrapper dtype 与实际 tensor 类型明确区分。 | 按 7 份固定 manifest 与 7 个匹配 SHA 的运行器，逐个核对 500 个 ID、2,478 项输入轴或最终 CLI，以及各自 ordinal、grid/block/cluster、三个 active.max、SM kHz。三次重复、跨 SM 的 max、逐案 Session 缺失均保留。没有把另行 trace 当同一窗口。[逐案](opt05_b_case_checks.tsv) · [检查器](opt05_b_cases.py) |
+| NCU 阈值和报告缺件 | 方法表原先掉了 E-high，现在同时给出 long>3 且 DRAM read<10 的 high；缺读率或 ≥10 的 medium。严格的 C/D/E/H 抑制后备；long=2.5、read=40 可 M 与后备并存，long=4、read=40 则 E+M 抑制后备。实采只具 24 项中的五个输入，重算 A-high 6、K-medium 3、无标签 25。FlashKDA 两函数 128/40 regs、2/6 理论 CTA；三修订中缺 n=1/128×pos49 cold/warm、pos63 cold 六份计数数据。 | 34 个 B300 二进制报告用 NCU SDK 重新装入，人工边界直接与原分类器核。官方 CLI 读 raw 的参数名是 --print-units base，已修两篇旧命令。[真实分类与带宽](opt05_b_sdk.log) · [边界](opt05_b_source_run.log) |
+| 相关 ID 是什么，缺什么 | LDGSTS 0x100055df970 是本 action 绝对地址；(0,32) 是寄存器 metric 的 (launch ID,值)，三个整核指标都没有 IDs。34 份 9209 个 metric/action 项中2324项有 IDs，逐 action 与自身反汇编 PC 集合求交全空，0 个 pcsamp；BF16 九份共 161 个所选位置只有 SASS。另一个官方 Sobel 样例最热为 274/372=73.7%，分母是此 reason 的 raw samples。 | 同一批报告分开重读 metric API、整份 source disassembly 与各选中位置的 PTX/source_info。[全 ID 交集](opt05_b_ids.log) · [逐报告源码范围](opt05_b_pc.log) · [SDK 样例](opt05_b_sdk.log) |
+
+## 技术表与正文清理
+
+- 54 份 TSV 的具名字段、每行列数、实际消费页、非首行、SHA 均核。15 张谓词表共 311 个条件类型表达式恢复具名实现，真/假类型与实现、特化限定分别放列。例子包括 group_gemm_sm90 的一字节输入对应 (2,2,1) cluster；两个 builder 的 void C 采用 D 布局。18 个 SM90 FlashInfer 门的相关分支核了 FP8 输入一定给 FP32 同设备 scale，BF16 输入省略 input_scale，FP8 输入配 BF16 weight 拒绝。三份计时表的 1573 格按原顺序与 R02 提取逐列相符；不能把空值、失败时间或没有校验的格都算成功率。[全部表含非首行](opt05_b_table_review.tsv) · [311 条还原](opt05_b_type_context.tsv)
+- 对 B 范围内的所有 Markdown、TSV、Python/PTX 和输入做扫描与分类。收掉旧文章标题串、孤立标签、原路径与定位工作话术、截断模板实参、无关的工具验收工作流、组织树中的路径。具名仓身份、公开数据的实际署名和许可、真实 API 与编译器字段保留；代码里的标准字典 get 和 C++ 模板 get<N> 仍承担取值操作。CUDA/Nsight 安装目录和用户提供的报告只出现在可选实用说明。修正损坏的“固该版本”、断开的模板断言、SASS 案例的真实文件与行号、SDK 命令。原报告的 file_name 返回值只留函数/文件名或发行头与实际行号，无需从仓外下载源文件做主机演示。
+- 初答将 SM90 准入首先解释成 FlashInfer 的 FP8 输入门。复核时另行验证了独立的 SM90 WGMMA selector 的父门、两版有序类型对。R03 中把 59b61c60 的原锚归到 example-89 只证明发生了归并，当时的读者仍无法答出旧几何。本轮恢复它，并为 500 个工况及 19 个局部技术锚定位到实际可读结论。[原锚到技术答案](opt05_b_anchor_delta.tsv)
+- B 的八个既定源码及三份配套输入通过四个独立子目录的隔离运行，含从带空格路径、无 SDK 时读人工数据、异常输入、cubin 重新反汇编。94 个 E 条目与示例说明中 382 处本地链接/片段可达。R05 的 81 个文件变更均在核验清单中，R06 取该指纹与本轮交接。微测/hardware 的改动由 A 另外交接。[隔离运行](opt05_b_portable.log) · [终核](opt05_b_verification.log)
+
+完整表级检查覆盖列结构与代表值；500 个工况及上列专题单列逐输入或逐主机参考证据。旧版汇总中的其他上万条调用、模板和源码行没有重新逐项编译，也不由这些数字推断每个实例都已入表。真实算子在此轮没有上设备执行；原 GPU 分类、周期数和带宽均绑定作者发布的采集范围，主机算例与离线构建在各页面就地注明。

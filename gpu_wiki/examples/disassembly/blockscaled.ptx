@@ -1,0 +1,26 @@
+// Offline ptxas/cuobjdump specimen only. Parameters are caller-provided descriptor and TMEM addresses.
+.version 9.1
+.target sm_103a
+.address_size 64
+
+.visible .entry probe_block16(
+    .param .u32 destination,
+    .param .u64 a_smem_descriptor,
+    .param .u64 b_smem_descriptor,
+    .param .u32 instruction_descriptor,
+    .param .u32 a_scale_tmem,
+    .param .u32 b_scale_tmem
+) {
+    .reg .b32 d, descriptor, sa, sb;
+    .reg .b64 a, b;
+    .reg .pred accumulate;
+    ld.param.u32 d, [destination];
+    ld.param.u64 a, [a_smem_descriptor];
+    ld.param.u64 b, [b_smem_descriptor];
+    ld.param.u32 descriptor, [instruction_descriptor];
+    ld.param.u32 sa, [a_scale_tmem];
+    ld.param.u32 sb, [b_scale_tmem];
+    setp.ne.u32 accumulate, 0, 0;
+    tcgen05.mma.cta_group::1.kind::mxf4nvf4.block_scale.block16 [d], a, b, descriptor, [sa], [sb], accumulate;
+    ret;
+}

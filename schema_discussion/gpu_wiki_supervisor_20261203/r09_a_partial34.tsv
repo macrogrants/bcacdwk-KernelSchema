@@ -1,0 +1,35 @@
+H2_variant	neighbor_or_source_coordinate	independent_evidence_and_remaining_gap
+atom.global.add.f32	atomic_issue.b300.r5；atomic_issue/probe/atomic.cu:50	R8 PC 的 ADD.F32.FTZ.RN 与该外部原子整型 u32 不同。作者的 16-warp、1/32 个 cache lines 两组 ATOMG 约 4.7/55.7 cyc/SM admission；保留作整型负载对照。
+atom.global.add.f64	atomic_issue/probe/atomic.cu:50；fullgpu.mechtree.m3.global_atomic	真实 1024 threads×nsm 的 u32 同址 thread-ops/ns 及 r5 独立地址返回型 u32 均未测 double。
+atom.shared.add.f32	atomic_issue/probe/atomic.cu:52；atomic_issue.b300.r1	外部单 CTA 的普通 shared u32 原子；本地 f32 反汇编 LDS/FADD/ATOMS.CAST.SPIN 有循环。仅可引其各自地址/类型。
+atom.shared::cluster.add.u32	atomic_issue/probe/atomic.cu:52；r06_b_corrections.tsv:3	相同 u32 但普通 shared 和跨 CTA namespace 不同，D8 的本地 TMA 也属不同传输。
+barrier.cluster.wait	mechtree.w2.cluster.release	同 wait.acquire 在 cluster 2/4/8 的 arrive.relaxed+wait 合成实验中：校正后 79/91/91 cycles（池化 87，experimental，含 cluster-size 检查）。同 SASS 组件可引；没有单 wait 的独立延迟。
+barrier.red.popc.u32	cta_barrier_release.b300.v1；r08_a_34.tsv	外部的 BAR.SYNC arrival/释放时窗，与本地 BAR.RED.POPC + B2R.RESULT 的参与规约和结果消费不同。
+clusterlaunchcontrol.query_cancel	mechtree.w2.instruction.clc.query	来源键虽叫 query，实际从 UGETNEXTWORKID 发起经 test_wait 到完成，扣 arrive 得 266.4 cycles；本地 query.is_canceled 只是位测试 LOP3+SEL。
+clusterlaunchcontrol.try_cancel.multicast	mechtree.w2.instruction.clc.query	32 个探针 SM、总 n=4096；取消/拒绝响应的 266.4 cycles 与该 multicast::cluster::all 的独立 issue 或一次掩码的完成各自独立。
+cp.reduce.async.bulk.add	mechtree.tma_store.completion.utmaredg；r08_a_builds.tsv	tensor reduce UTMAREDG 与本地线性 global.shared bulk UBLKRED.G.S.ADD 的 descriptor/完成机制不同。
+cvt.f32.bf16	mechtree.w3.instruction.service.SHF.result_latency	本地为 SHF.L.U32 左移；外援 SHF.L.W.U32.HI 的寄存器依赖有不同后缀/输入，不能给这个转换赋时。
+cvt.rn.bf16.f32	mechtree.w3.instruction.service.F2FP.result_latency；r09_a_wave.tsv	本地 0x40 与作者实测同 F2FP.BF16.F32.PACK_AB；作者两卡 4/4 cycles，单 warp U 依赖 slope；另有四 warp/SMSP 独立链 interval。可写这个机器指令/窗口，缺 H2 的原时长。
+cvt.rn.satfinite.e2m1x2.f32	mechtree.w3.instruction.service.F2FP.result_latency	实测 BF16.PACK_AB；本地 E2M1 双输入、satfinite、MERGE_C 还附带结果整理，须另测。
+cvt.rn.satfinite.e4m3x2.f32	mechtree.w3.instruction.service.F2FP.result_latency	该外援是 BF16，不能为 E4M3.PACK_AB_MERGE_C 的饱和转换测时。
+cvt.rp.satfinite.ue8m0x2.f32	mechtree.w3.instruction.service.F2FP.result_latency；r08_a_dsl.tsv	原测试为 UE8M0 的 .RP；作者 BF16 测时和 DSL 的 scale 选择各回答不同问题。
+cvt.rs.bf16x2.f32	mechtree.w3.instruction.service.F2FP.result_latency	该变体需随机位/双输入和 .RS；BF16 的定型依赖链无相同舍入/熵参数。
+discard.global.L2	r08_a_windows.tsv:2–4	pointer-chase cache control、旁路或 scratch sweep 是测量工况，不是 CCTL.E.RML2 指令 issue/latency。
+fence.mbarrier_init.release.cluster	r08_a_builds.tsv；r08_a_34.tsv	空标本完整反汇编 0x0 LDC、0x10 NOP、0x20 EXIT；没有待初始化/消费者，无法把 NOP 时长指定给 release.cluster。
+fence.sc.sys	mechtree.w7.svc.fence.membar_cta；membar_fence_drain.b300.v1	MEMBAR.ALL.CTA 的资源间隔和 drain 实验与 MEMBAR.SC.SYS/ERRBAR/CGAERRBAR 的 scope 与强度各异。
+ldmatrix.x2.trans	shared/probe/smem.cu:101,215；shared.b300.r2,r2b	固定外部源有完全相符的 x2.trans PTX；r2b 摘要 27.902 是 LDSM x1.mt0 的斜率减 acceptance，LDSM 类 slope 1.048 不给 x2.trans 的独立延迟。
+mbarrier.arrive.shared::cluster	mechtree.w1.mbarrier.release；r08_a_windows.tsv	87.78 cycles 是扣除开销后的 phase-completion→waiter release；该远端 arrive 的发起、参与和地址独立。
+mma.sync.m16n8k16	mma_sync/probe/mma.cu:57；mma_sync.b300.v3r1	独立源码包含同 f16 HMMA 形状，公布的 v3r1 摘要数字是 DMMA；r6 experimental 又是稀疏 HMMA，有 call。不能把两条数字给 dense f16。
+mma.sync.m16n8k256.b1	mma_sync/probe/mma.cu:165	外部是 and.popc；R8 选择 xor.popc，见本地子程序 CALL。这些语义和子程序的窗口分别引用。
+mma.sync.m16n8k32.e4m3	r08_a_34.tsv；mma_sync.b300.r6.experimental	本地展开含 E4M3→F16 unpack；外援的 sparse HMMA 子程序与这个 dense E4M3 编译体不同。
+mma.sync.m16n8k32.s8	mma_sync/probe/mma.cu:98；r08_a_candidates.tsv	外部源带 satfinite，R8 本地 IMMA.16832.S8.S8 正例未写 satfinite；第三方 Gate1 是文档审计。不能由 ISA 研究给时长。
+movmatrix.m8n8.trans.b16	shared.b300.r2；r08_a_34.tsv	MOVM 寄存器重排，外部 LDSM/STSM 的 memory acceptance 不能赋给 MOVM。
+redux.sync.max.abs.f32	r03_a_device_and_microbench.tsv:7–8；r05_a_variants.tsv:105	CREDUX.MAXABS.F32 对照另一助记符 CREDUX.MAX.F32。H1 吞吐及 H2 单链 31 cyc 留给无 abs 原变体。
+stmatrix.x4	shared/probe/smem.cu:252；shared.b300.r2,r2b	存在明确 x4 shared.b16 源码；外部 STSM 类 issue/acceptance 和版本中的 structural service_owner 不给单个 x4 路径的实测时长。
+tcgen05.commit.cta_group::2.multicast	mechtree.w1.tensor.umma.commit.cta_group.2；r08_a_observations.tsv:32	两张 SXM6 AC，空 commit 与 arrive 基线差 18.72/24.28，均 21.5 cycles，leader 自旋等待；这是匹配操作的不同应用窗。没有在飞 MMA 时才引用。
+tcgen05.cp	tmem_pipeline/probe.cu:9,11；tmem_pipeline/protocol.json:55–56；tmem_pipeline.b300.r5.cg1	同形 group1 128x256b→裸 UTCCP.T.S；两轮、16 launches×128 reps，elected 独立目的 OLS 服务窗。有源 field 的 copy_default 发布 knot a19d54fd9041b24c=64.01543598790323；原 PTX、shape 代码和模型节点联合引用，未取得逐次 timing。
+tcgen05.fence	r08_a_builds.tsv；PTX9.1 tcgen05-fence	空标本 before_thread_sync 到 EXIT 只有 LDC/NOP/EXIT，需两侧线程同步及 TMEM consumer 才能考察可见性或代价。
+tcgen05.fence::after_thread_sync	r08_a_builds.tsv；PTX9.1 tcgen05-fence	空标本 after_thread_sync 到 EXIT 只有 LDC/NOP/EXIT；先前另一线程 TMEM 生产和实际消费者均未执行。
+tcgen05.mma.ashift	r06_b_corrections.tsv:4；r08_a_windows.tsv:8；r08_a_builds.tsv:164,167–174,181	M034/M035 给相对正确性、M105 报拒；CycleScope ws/max_shift 轴与融合 .ashift 不相等。A shift 原 shape/二进制缺失。
+tcgen05.mma.cta_group::2	r08_b_aggregate_audit.tsv:43；r08_a_windows.tsv:8–9；r08_a_34.tsv	实有 group2 MMA 的独立实机实验；Moral M256N256K16 BF16 depth256 算上 commit/wait，R8 静态是另一具体 M256 F16 TS 形状。二者时间源不通用。
+tcgen05.wait	r08_a_observations.tsv:2–14；wait_attribution.b300.v1	空 wait::ld 标本到 EXIT 只有 LDC/NOP/EXIT；真实 ld+wait+consume 的 13 个形状簇有测时但只适用整段。PC0 wait 可能含 entry fragment，不能作为单 wait 的 cycles。

@@ -1,0 +1,72 @@
+designs:
+  root:
+    method: Two PDL-linked launches with paired convolution and a folded GDN readout over eight-lane groups.
+    workload: Paired convolution and strongest 32-byte state alignment in the two-launch domain
+  fused_single_launch:
+    method: One launch puts convolution and GDN in separate CTAs with per-request arrival and departure counters.
+    workload: Positive request count, paired convolution, vec=3 and at most 160 convolution CTAs
+  warp_row_reduction:
+    method: Two PDL-linked launches use full-warp reductions, direct updated-state readout and 8-byte state accesses.
+    workload: Two-launch calls with four-element state stride divisibility and an eight-byte aligned state base
+changes:
+  scalar_conv:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::CONV
+        - DESIGN.Tile_pipeline::CONV.MAIN
+    workload: The two-launch convolution can use single BF16 channel accesses.
+    details:
+      - Halve the channel tile from 512 to 256, drop the row-prefetch burst and trigger PDL at the end of convolution.
+      - GDN still waits for convolution before reading mixed_qkv.
+  state_vec2:
+    type: parameter
+    baselines:
+      root: ['DESIGN.Tile_pipeline::GDN.MAIN']
+    workload: The W11 layout permits 8-element-divisible state strides 0 through 2 and a 16-byte-aligned state base.
+    details: [Replace each 32-byte state preload and checkpoint with two 16-byte accesses on the same row tile.]
+  state_vec0:
+    type: parameter
+    baselines:
+      warp_row_reduction: ['DESIGN.Tile_pipeline::GDN.MAIN']
+    workload: Scalar state access removes the state alignment requirement. Paired mixed_qkv, output_gate and output accesses keep their own alignment requirements.
+    details: [Replace each 8-byte state preload and checkpoint with four 2-byte accesses on the same four columns.]
+  scalar_out:
+    type: parameter
+    baselines:
+      root: ['DESIGN.Tile_pipeline::GDN.MAIN']
+      fused_single_launch: ['DESIGN.Tile_pipeline::GDN.MAIN']
+      warp_row_reduction: ['DESIGN.Tile_pipeline::GDN.MAIN']
+    workload: A scalar BF16 store needs no 4-byte output-base alignment.
+    details: [Write one channel per store. Keep the RMS factor of 1/1024 for W11 and fusion and 1/128 for the warp-row plan.]
+  graph_replay:
+    type: local
+    baselines:
+      root: ['DESIGN.Work_schedule::Flow.Launch']
+      fused_single_launch: ['DESIGN.Work_schedule::Flow.Launch']
+      warp_row_reduction: ['DESIGN.Work_schedule::Flow.Launch']
+    workload: The caller supplies out and graph caching is enabled on this device.
+    details: [Capture on a miss and replay on the calling stream with current data. The fused flag pointer is keyed and the last departure clears the counters.]
+  conv_gdn_pairs:
+    type: combination
+    baselines:
+      root:
+        - DESIGN.Work_schedule::CONV
+        - DESIGN.Work_schedule::GDN
+      warp_row_reduction:
+        - DESIGN.Work_schedule::CONV
+        - DESIGN.Work_schedule::GDN
+      fused_single_launch: ['DESIGN.Work_schedule::Flow.Launch']
+    workload: The two-launch paths exchange the same request-local mixed_qkv through PDL.
+    details:
+      - Either convolution width, including scalar_conv, can pair with any state tier in two launches.
+      - vec 3 and state_vec2 use W11. vec 1 and state_vec0 use warp-row reduction.
+      - Fusion requires paired convolution and vec 3 together under the fused launch gate.
+code_selects:
+  - details: Set vec to 3,2,1 for the strongest eligible (stride divisor 0..2, base bytes) tier (16,32),(8,16),(4,8), else 0. conv_vec requires even channels/css/csp/ms0, 4-byte aligned conv_state/mixed and 16-byte aligned weights.
+  - details: With positive n, conv_vec, vec=3 and n*ceil(channels/512)<=160 launch fused. Otherwise choose conv3 or scalar_conv by conv_vec. Independently choose W11v8, W11, v1<true>, v1<false> for vec 3,2,1,0.
+  - details: The device selects scalar stores if either output stride is odd. Even strides select paired stores without testing the base pointer.
+  - details: Model.forward passes had_out. Capture or replay failure, or more than 64 accumulated misses, disables graph capture and falls back to direct launches.
+coverage:
+  - details: The three are peers. Fused uses the root math region explicitly. Warp-row applicability includes stronger state alignment tiers. Of eight two-launch pairings only conv3+W11v8 was profiled (eight fixed cases). Cases 0 and 5 used fusion.
+  - details: The fused per-thread fence has no CTA-wide join before thread zero arrives. The fixed 160-CTA admission gate is empirical. W11<false> forms are never launched. The source reports approximate sigmoid error around 3.1e-4 without an independent bound.

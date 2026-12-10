@@ -1,0 +1,126 @@
+designs:
+  root:
+    method: A tcgen05 CTA streams MXFP8 operands, maintains biased online softmax and accumulates PV in TMEM before a direct store
+    workload: D128 fused multiwave masked calls with valid tensor maps and the representative reverse tile order
+  split_kv:
+    method: GMAX, prefix scan and split attention produce FP32 row statistics and partial numerators for a separate combine
+    workload: D128 tcgen05 splits with sufficient workspace and the representative scan, row order and merge geometry
+  mma_sync:
+    method: Four warps compute m64 attention using block-scaled E4M3 warp MMA QK, decoded BF16 V and register output
+    workload: D128 fused execution on a binary without the tcgen05 path, including missing or undersized split workspace
+changes:
+  wide_dimension:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::MAIN
+        - DESIGN.Work_schedule::MAIN
+    workload: D256 fused tcgen05
+    details: Use KSPLIT=2 with two warpgroups. Split 128 scores into 64-key halves, reduce max exactly and fold denominator across halves. O occupies [128,384) of 512 TMEM columns and bias becomes 1. SF_AHEAD prefetches three groups, MIDPIPE issues next QK and retires prior PV with three K/SFB_V slots.
+  key_pipeline:
+    type: local
+    baselines:
+      root: DESIGN.Tile_pipeline::MAIN
+    workload: D128 fused with at most one CTA wave and gspan<8
+    details: KSPLIT=2,TMA=0 doubles warpgroups and splits keys within a group. Stage K/V four deep via cp.async, use two score tiles and move O from [96,224) to [256,384) in a 512-column allocation. Issue QK(g+1) mid-iteration and retire PV(g-1) in the next prologue.
+  group_pipeline:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::MAIN
+        - DESIGN.Work_schedule::MAIN.Mapping
+    workload: D128 fused with at most one CTA wave and gspan>=8
+    details: KSPLIT=2,TMA=0,GSPLIT=1 alternates whole groups across warpgroups. Each has 3 K/2 V slots and separate S/P, sharing O [256,384). Pass ordered mstate/den and wait on peer PV to preserve group order. Use LPT=0.
+  cp_async:
+    type: parameter
+    baselines:
+      root: DESIGN.Tile_pipeline::MAIN
+      split_kv: DESIGN.Tile_pipeline::SPLIT
+    workload: Tensor-map encoding fails or driver entry/alignment/extent prevents use
+    details: Replace bulk staging with 16-byte cp.async to the same SW128 XOR layout, zero OOB via src-size and replace expect_tx waits with commit/wait_group. Include scale atoms. D128 fused disables DPV and waits at the iteration foot. Eight descriptor slots key base, strides and extents.
+  tile_order:
+    type: parameter
+    baselines:
+      root: DESIGN.Work_schedule::MAIN.Schedule.Worktile_order
+    workload: Fused tcgen05 geometry and mask determine order
+    details: LPT 0 is natural, 1 reverses, 2 pairs heavy reversed tiles with ascending light tiles and reversed head rank, 3 interleaves parity (nondefault). Slots=2*SMs for root, SMs for D256 or two-warpgroups. Masked above slots uses 1, masked SMs<ctas<=slots uses 2, else 0.
+  probability_storage:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::MAIN.Storage.s_tile
+        - DESIGN.Tile_pipeline::MAIN.Storage.p_tmem
+        - DESIGN.Tile_pipeline::MAIN.Storage.o_tmem
+    workload: Compile-time alternatives to default QK64/P_IN_TMEM/BIAS_MAGIC_FOLD/UNIT_BIAS=1
+    details: QK64=0 uses one N128 score tile, three reads/group and register O with 256 TMEM columns. P_IN_TMEM=0 moves probabilities to swizzled shared memory with CTA barrier and proxy fence, excluded by GSPLIT. Disable magic fold for explicit 2^4 multiply, disable unit bias to use runtime bias.
+  skip_padding:
+    type: parameter
+    baselines:
+      split_kv:
+        - DESIGN.Work_schedule::GMAX
+        - DESIGN.Work_schedule::SPLIT
+    workload: Split with 2*Sq*G<=qtiles128*128
+    details: PSK assigns query-major rows (i=q0+(r>>log2G),h=kh*G+(r&(G-1))). Whole invalid warps skip softmax/P stores while retaining all collective waits and barriers. D128 also changes FP32 partial stores from transposed shared staging to direct.
+  fused_scan:
+    type: local
+    baselines:
+      split_kv:
+        - DESIGN.Work_schedule::SCAN
+        - DESIGN.Work_schedule::SPLIT
+        - DESIGN.Work_schedule::COMBINE
+    workload: D128 tcgen05 split with useful key-group span <=160 at the two-pass gate, otherwise <=48
+    details: Remove SCAN and its wait. Each split reconstructs its initial prefix, publishes unweighted numerator/denominator plus part_m at off_pm. Last split publishes m_tail. FWGT combine scales both partials by exp(part_m-m_tail).
+  two_pass_scan:
+    type: local
+    baselines:
+      split_kv: DESIGN.Work_schedule::SCAN
+    workload: Nonfused scan with T>=128 key groups, rows_total<=512 and no window
+    details: First publish maxima for 16-group segments. Then a 256-thread scan skips comparisons when the segment cannot trigger a 4*ln2 jump while writing every m_table position. For flat scan choose 256 threads at T<128, else smallest of 32/64/128 fitting rows in one SM wave, or 256.
+  split_geometry:
+    type: parameter
+    baselines:
+      split_kv:
+        - DESIGN.Work_schedule::GMAX
+        - DESIGN.Work_schedule::SPLIT
+        - DESIGN.Work_schedule::COMBINE
+    workload: GMAX group length, split count, row count and dimension
+    details:
+      - Clamp GMAX fan-out between nsplit and T/2 using resident/base (3*SMs for D128 when GM_QK64 is enabled). D128 needs at least eight nonempty groups for the three-stage pipeline, else sequential like D256. FP32 transpose staging applies to D256 or D128 without PSK.
+      - Wide 512-thread combine with four groups when (rows_total<2*SMs and nsplit>=8) or nsplit>128, else narrow 128 threads. Limits 512/128 splits. BF16 partials are disabled for tolerance.
+  dimension_and_scan:
+    type: combination
+    baselines:
+      split_kv:
+        - DESIGN.Work_schedule::GMAX
+        - DESIGN.Work_schedule::SPLIT
+        - DESIGN.Work_schedule::COMBINE
+      root: DESIGN.Tile_pipeline::MAIN
+    workload: tcgen05 split at D256, or orthogonal row order and combine gates at D128
+    details: D256 GMAX and SPLIT use KSPLIT=2. GMAX uses 256 TMEM columns and sequential groups, SPLIT uses 512. D256 supports flat/two-pass scan and narrow/wide combine but never fused_scan. D128 may combine fused_scan/FWGT, PSK and either merge width according to each gate.
+  portable_split:
+    type: combination
+    baselines:
+      mma_sync: DESIGN.Tile_pipeline::MAIN
+      split_kv:
+        - DESIGN.Work_schedule::GMAX
+        - DESIGN.Work_schedule::SCAN
+        - DESIGN.Work_schedule::SPLIT
+        - DESIGN.Work_schedule::COMBINE
+    workload: Portable mma.sync binary on D128 or D256
+    details: D256 fused keeps BM64 and 4 warps, doubles feature blocks 4 to 8, FP32 outputs/thread 64 to 128 and uses bias1, 225344 shared bytes and one-CTA shared cap. Splitting uses PASS_GROUP_MAX/PASS_SPLIT plus flat/two-pass scan and FP32 nonfused combine for both D values.
+code_selects:
+  - details:
+      - Try major.minor-a, major.minor, then automatic architecture. tcg_available probes the first successfully built binary.
+      - With power-of-two G=H/KH<=64 set T=ceil(Skv/128), p64=ceil(Sq/(64/G))*(64/G), p128 analogously. For D128/256 TCGEN needs T>=MIN_T and (p128<=1.5*p64 or (p128<=2.5*p64 and T>=PAD_T)). Both T gates default to 1.
+      - For base=B*KH*qtiles use qtiles=ceil(Sq/(128/G)) on TCGEN and ceil(Sq/(64/G)) on mma.sync. Set resident=SMs*max(1,floor(smem_per_sm/split_smem)) capped by 2/1 CTAs per SM for D128/D256 TCGEN.
+      - Underfill may choose floor(resident/base), capped by T/2, combine capacity, 384 MiB partial budget and any compiled split cap. Fewer than three becomes one.
+      - Reject split if row statistics exceed 384 MiB or predicted split cost>=fused cost times confidence (D128=1,D256=1.25). Forward needs nonempty workspace of at least plan.workspace to use nsplit>1. Otherwise run fused in the same selected instruction family.
+      - With span in groups, F=ceil(base/SMs) and W=ceil(base*ns/resident), fused=floor_us+F*span*g. Split=floor_us+extra+W*ceil(span/ns)*(g+gm)+0.713*ns*rows*D*4/1e6. (floor_us,extra,g,gm)=(8.9,12.1,1.79,1.79) at D128 or (12.55,21.02,2.304,1.308) at D256.
+  - details: D256 TCGEN fused always uses wide_dimension. D128 fused_ctas<=SMs uses group_pipeline at span>=8, otherwise key_pipeline. Larger D128 uses root-style fused with tile_order. Split applies skip_padding, fused_scan before two_pass_scan, then split_geometry. Portable uses LPT=0 and no fused scan.
+  - details:
+      - The graph key includes pointers, strides, mask and scale bits, plan, map validity and workspace.
+      - With graphs enabled, the first binding launches directly. From its second call a matching key may capture on a side stream within budget. Replay uses current data at bound pointers. A failed capture or replay submits the launch sequence directly.
+coverage:
+  - details:
+      - 'All three full nodes are disjoint D128 representatives. Both portable split widths share a GMAX grid defect: gm_grid.x=qtiles128 but the kernel uses qph=64/G. At qtiles128*qph<Sq rows including -inf endpoints remain unwritten, so SCAN can consume stale workspace.'
+      - Construction sets causal and left window. Forward ignores its scale_softmax argument and uses the configured scale or D**-0.5. It reuses the cached default only for matching D.

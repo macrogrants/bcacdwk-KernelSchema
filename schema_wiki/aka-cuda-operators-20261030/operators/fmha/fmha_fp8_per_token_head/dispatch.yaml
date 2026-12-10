@@ -1,0 +1,104 @@
+designs:
+  root:
+    method: Four row-owning warps reuse staged K/V on a 128-row prefill tile, then write directly or publish FP32 partials for a block combine
+    workload: D128 own prefill below the merged crossover, excluding the warp-per-row combine gate
+  decode_split_kv:
+    method: Four warps divide KV for a 16-row tile, merge their online softmax states inside the CTA and optionally publish split partials
+    workload: D128 decode below 64 packed rows, with direct or block-merge output as specified by its split plan
+  tcgen05_prefill:
+    method: Persistent CTAs take reverse-order tickets, stage FP16 Q/K and compute prefill in TMEM before directly writing output
+    workload: Merged D128 prefill with max KV below 6144 in the representative non-W8 persistent band
+changes:
+  own_prefill_tile:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Decomposition
+        - DESIGN.Work_schedule::MAIN.Mapping
+        - DESIGN.Tile_pipeline::MAIN
+    workload: Own prefill at D64 or D256
+    details: (D,BM,BN,WM,WK) cfg9=(64,128,64,4,1), cfg8=(128,128,32,4,1), cfg2=(256,64,32,4,1). MT=BM/(16*WM) and keys/warp=BN/WM. CPT=8/8/16, PFC=min(CPT,32). Use pitch D+8, rec_floats=BM*(D+2), residency cap factor 2. All use KF16.
+  warp_merge:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::COMBINE
+        - DESIGN.Tile_pipeline::COMBINE
+      decode_split_kv:
+        - DESIGN.Work_schedule::COMBINE
+        - DESIGN.Tile_pipeline::COMBINE
+    workload: Multiple splits, tiles_ub*Hkv*BM>=8*SMs and need=ceil(splits/(256/dc))<=3
+    details: Replace each baseline's block tree with one warp/output row, eight rows/CTA. Five xor shuffles reduce row max and denominator. Each lane sums its columns in ascending split order with four in flight. No shared split/thread/warp statistics. Reassociation changes finite rounding.
+  combine_window:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::COMBINE.Decomposition
+        - DESIGN.Tile_pipeline::COMBINE
+      decode_split_kv:
+        - DESIGN.Work_schedule::COMBINE.Decomposition
+        - DESIGN.Tile_pipeline::COMBINE
+    workload: Block combine on own prefill or decode
+    details: Start dc=min(D,64), halve to 8 while grid<2*SMs. n=ceil(D/dc), u=tiles_ub*Hkv. rpt=clamp(floor(BM*u*n/(8*SMs)),1,BM). grid.z=ceil(BM/rpt)*n. need=ceil(splits/(256/dc)). At need>8 select VF16 (preload if the window covers the work), else VF0.
+  decode_tile:
+    type: parameter
+    baselines:
+      decode_split_kv:
+        - DESIGN.Work_schedule::MAIN.Decomposition
+        - DESIGN.Tile_pipeline::MAIN
+    workload: Own decode/MTP at D64 or D256
+    details:
+      - cfg3=(64,16,32,1,4), cfg4=(128,16,16,1,4), cfg5=(256,16,16,1,2). Per-thread chunks 16/16/32 and occupancy factors 3/3/4 affect split caps. KF16 requires >=128 threads in 3/4. Two-warp 5 uses FP16 V/P plus VSHIFT from max V scale and publishes shifted max m-k.
+      - At D256, rows<32 and base<=2 multiply target by 1.5 and clamp chunk to 64. Source reports worst fixed rel_l2 growing from 1.4177e-3 to 2.1739e-3 within 1e-2.
+  static_driver:
+    type: local
+    baselines:
+      tcgen05_prefill:
+        - DESIGN.Work_schedule::MAIN.Schedule
+        - DESIGN.Work_schedule::MAIN.Mapping
+    workload: Merged nonfold, non-D128-band shapes with 4*grid_orig<5*slots
+    details: One CTA owns its fixed item, without persistent ticket/refill. D128 static keeps NM=true. D64 static uses NM=false. At 148 SMs H32/KVH8,D128,B1,q512,kv1024 gives grid160 and static cfg39.
+  mirrored_fold:
+    type: local
+    baselines:
+      tcgen05_prefill:
+        - DESIGN.Work_schedule::MAIN.Decomposition
+        - DESIGN.Work_schedule::MAIN.Mapping
+    workload: Diagonal two-wave band, D256 in default builds
+    details: One CTA processes tileA then n-1-tileA, skipping a duplicate center. grid=(ceil(total_q/256)+B,H). D64 fold is disabled, and D128 band uses persistent W8 even below the normal persistence threshold.
+  eight_warps:
+    type: local
+    baselines:
+      tcgen05_prefill: DESIGN.Tile_pipeline::MAIN
+    workload: D64 persistent or D128 band-persistent
+    details: Use 256 threads. Each warp owns 16 rows from a 16-lane TMEM half, two rows x16 columns/thread and four-lane reductions. Register fragments store P without shuffles. D64 NT96 uses 256 TMEM columns. W8 has no F8Q parameter, so D128 W8 ignores host f8ok.
+  direct_fp8_qk:
+    type: local
+    baselines:
+      tcgen05_prefill: DESIGN.Tile_pipeline::MAIN
+    workload: D128 merged non-W8 when max KV>=6144
+    details: Use native SW128 E4M3 K instead of an FP16 image. Split each scaled Q row into two E4M3 words via power-of-two normalization and issue D/32 QK pairs. Fold scale into softmax. Reported score error is 1.03e-4. D64/256 and W8 retain FP16.
+  tc_dimension:
+    type: parameter
+    baselines:
+      tcgen05_prefill:
+        - DESIGN.Tile_pipeline::MAIN
+        - DESIGN.Work_schedule::MAIN.Mapping
+    workload: Merged D64 or D256
+    details: D64 static uses PIPE=true,NM=false, NT64 NEED192/ACOLS256 and four-pass staging. D64 persistent uses eight_warps. D256 uses PIPE=false,NM=persist, NT64 NEED384/ACOLS512 with slots=SMs. D64 slots=2*SMs.
+code_selects:
+  - details:
+      - 'rows=max_q*g. At D64/128/256 choose own decode cfg3/4/5 below 64/64/32 rows, else own prefill cfg9/8/2. With default flags and no override, rows>64 may cross to merged: peer=(ceil(total_q/128)+B)*heads >=36/128/64, or D128 with (max_k<=512 and peer>=12) or (max_k<=1024 and peer>=96).'
+      - Any FMHA_CFG_OVERRIDE disables automatic crossover. It replaces the own pick only for matching D and class (BM<=32 for decode, BM>32 for prefill). Final cfg30/31/32/39 selects merged.
+      - Merged cfg30/31/32 forces one split, except D128 short KV (<6144) uses cfg39. Let grid=peer, slots=SMs for D256 else 2*SMs. band=(2*max_q>=max_k and slots<=grid<=2*slots). Fold only D256 band. Persist if no fold and (D128 band or 4*grid>=5*slots), with min(grid,slots) workers.
+      - Own base=ceil(total_q*g/BM)*Hkv. base>=SMs takes one split. Otherwise target=6*SMs, chunk=256, unit=ceil(rows/BM)*B*Hkv. Wave=factor*SMs, ignored if floor(wave/unit)<8. Cap=min(1024,floor(wave/unit)) with wave, else 1024.
+      - At max_k>=1024 FILL halves chunk down to 64 while estimated work underfills the SM target, subject to cap. Apply D256 starvation, then min(ceil(target/base),ceil(max_k/chunk),cap,workspace_floats/(unit*record_floats)), clamped to one or more.
+      - One split writes directly. For multiple splits apply the warp_merge gate.
+coverage:
+  - details:
+      - 'All four fixed prefill cases went merged: 0/9 long-D128 direct FP8 persistent/static, 1 D128 W8 and 7 D64 W8. Decode 2 used warp_merge, 3 used D256/VF16, 4/5/6/8 block merge. Root cfg8 and D256 merged lack fixed timings.'
+      - At rows=64 the merged gate never fires. B32,H=KVH=32,D128,q64,kv4096 yields own base512>=148 and direct output. If that shortcut were omitted it would have two splits. Overlap with the warp-merge mechanism still depends on the instance's own BM.
+  - details:
+      - Peer v4.12 is the merged source lineage, accessible under overrides through a distinct extension. It is not a delivered parent node. Experimental cfg16/17, D128 two-row-group persist, cluster DSMEM split, last-arriver fused merge and D256 cfg37 half-output CTAs are outside the default design set.
+      - cfg37 duplicates QK and caps splits at 512 for 1024 half records. Peer cluster rank/address lifetime and split barriers had known defects. Source reports that unshifted FP16 prefill P exceeded tolerance on tiny distributions. Graph/override performance is workload-specific.
+  - details: The active launch ABI assumes power-of-two page size. Own kernels also assume power-of-two g and batch<=32. Checks in stale fmha_forward do not establish them for run/capture/replay. The certificate lacks the comparison formula and domain-case geometry. FP16 widening has a finite overflow boundary.

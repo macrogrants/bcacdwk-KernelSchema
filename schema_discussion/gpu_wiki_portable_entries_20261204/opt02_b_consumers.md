@@ -1,0 +1,15 @@
+# GPU Wiki 的仓内消费面与旧工程引用
+
+按用户提交 8d6cf9bf66f76dd45dfa20a05550e67f7d04c3af 的树读 Git blob。闭卷再打开已有实现和文档判断其实际读路径。除讨论目录外，根规范、所有运行器、打包配置、测试、样例、研究报告、已导入的算子、Schema 成品与 Wiki 自身都在范围内。扫描逐行记录只保留文件与行号。8591 个已关闭讨论路径计入树分母、跳过正文；独立检查其总索引。150 个 UTF-8 现行代码/文档/报告中无实体 GPU Wiki 名称，根 README 的语义 Wiki 是明确的资料需求。另有 79 个测试/示例文本、119 个成品 Schema、1709 个导入算子文本、5 个来源/编目文本及 57 个归档研究文本。二进制文件只计树分母。R01 已在全 2174 个外部消费候选路径搜全部 339 个旧文件相对路径及 basename，只有工作任务临时 instructions.md 的重名。具体 SKU、selector、源码参数含有上游名称时逐项判断。[分范围计数](opt02_b_consumer_counts.tsv) · [逐文件命中位置](opt02_b_consumer_hits.tsv) · [扫描脚本](opt02_b_consumers.py) · [全旧路径搜索](opt01_a_facts.json)
+
+| 谁会实际使用 | 实现、设备或文件怎样定位 | 本次处置 |
+|---|---|---|
+| 设计、实现、优化的技术资料消费者 | 根 README:57,161；DESIGN_SCHEMA.md:29、IMPLEMENT_SCHEMA.md:19,40、OPTIMIZE_SCHEMA.md:47 约定按 task 和 Wiki 取证。schema_docs/2.contract.hardware_specification.md:62–73,114–119 每个 Wiki 叶用一个 repository@ref:path，卡必须具体文件。schema_template/tools/rules/values.py:493–568 只在文件所在 Git 仓、名称或精确 origin 相符时查 commit tree。执行环境禁用 Git 协议与延迟下载。 | 单卡可绑定 E10001 等实体文件；程序、微测、Profile 用实际分层目录或文件。样板里 26 份、164 叶有 114 null 与 50 占位，无真实旧绑定。给根导航一个本地相对链接即可使人进入新树。案例、旧提交、外部 Wiki 占位依原意。 |
+| schema_design/tools/runner.py:887–926、schema_optimize/tools/runner.py:28、schema_workflow/README.md:23 | Design 枚举仓内 kernel_wiki/catalog.json、schema_wiki、相应算子 README；Optimize 的保护清单针对这些树；Workflow 按用户给定材料消费并保全资源目录。 | 未找到以 AKA/ATH 或兄弟 checkout 为必经的 GPU Wiki 加载器。仓外导出的 Wiki 在 Markdown 路径内自足；不为这些模块增加联网或自动发现条件。 |
+| kernel_wiki 的本地编目与查询 | kernel_wiki/tools/catalog.py:16–18,193,278–286,342 中 ROOT 从本脚本定位，BATCH 是本地 aka-cuda-operators-20261030 文件夹。--origin AKA 筛 solution_origin。kernel_wiki/README.md:55、IMPORT.json:5 的绝对来源路径只记导入出处。 | 本轮从固定提交解包出只含 kernel_wiki 的临时目录（无 .git、兄弟仓或 gpu_wiki），以 Python 隔离模式走实际 list --origin AKA --json 得到 20 项，show fmha_bf16 --json 得 AKA 来源。保留本地算子、目录和身份。 |
+| 使用历史案例的 Schema 和校验器 | schema_template/examples/qsa_prefill/README.md:21 指向本仓保存的 comparator，示例读取其数学定义；schema_wiki/README.md:37 及 18 个成品入口读本地算子镜像。若某份 current.json 写有旧工作树路径，它是一次提取回执。 | 保留已有 case、accepted 数据和修订绑定。既有 reference 不是 GPU Wiki 的运行时依赖。 |
+| 可选外部平台 | pyproject.toml:14 的 Implement extra 是 atrex-gateway-client>=0.14.37。schema_implement/tools/agate.py:78–83,104–111 导入正式 SDK、创建请求、把旧 harness 值 atrex 翻为 atrex_bench。实现重试、真实服务与这项适配各有既有测试。schema_workflow/examples/vector_add/eval/eval.json:6 固定 comparator 版本。 | 它们用于评测服务和固定例题，GPU 知识页不需要其包或凭据。保持 SDK、harness 和用户工作流。 |
+| 历史实验/作者材料 | report/body.tex:82,162,545–557,677 等与 diagrams/ 的 AKA 是研究对象或工作流设计。kernel_wiki/aka-four-problems-20261019/validation-20261021/write_report.py:24–25 确实读取当时的绝对验证目录；它是冻结四题报告的生成器。report/scripts/plot_fitness_landscape.py:19–26 优先本地 fonts 并有作者路径回退。AGENTS.md 的宿主路径是一次命令示范。 | 保留研究记录。生成旧报告、字体查找及 operator import 均不参与 GPU Wiki 导出。R01 还检查了忽略的 .schema_workflow 运行材料，其克隆说明属于归档上游工具。 |
+| Wiki 反向依赖 | 历史 L20D 读法让用户在 KernelSchema 仓运行 git show 并找 0.csv/2.csv/result.json。三份旧页用 get UID 的授权回查。历史 Python 参考跑相对 problem/reference.py，有些部署挂载、session 和远程驱动投影无技术结论。 | 在 B 区 E40002 改用已刊窗数和自造五窗，E50001/E50002/E50004 有本地标准库算例。可选链接只用于已给出答案后的原公开规范。删除的回链由受影响正文一起处理；固定用户名、复现运维记录留编辑账。 |
+
+已核实的宿主目录读取与两个独立概念入口不足以证明外仓必需。发布后实际抽查从本仓新 README 进入、把 Wiki 复制到不含 Git 的新目录、从叶目录执行 CPU 例，分别覆盖这三种使用方式。

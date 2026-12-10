@@ -1,0 +1,77 @@
+\begingroup%
+\def\baselinestretch{1}%
+\definecolor{D12Blue}{HTML}{3478B8}%
+\definecolor{D12Teal}{HTML}{27877F}%
+\definecolor{D12Amber}{HTML}{C58B28}%
+\definecolor{D12Ink}{HTML}{243447}%
+\definecolor{D12PaleBlue}{HTML}{F0F6FC}%
+\definecolor{D12PaleTeal}{HTML}{EFF8F5}%
+\begin{tikzpicture}[
+  x=1mm, y=1mm,
+  card/.style={draw, fill=white, rounded corners=2mm, line width=.75pt,
+    inner xsep=2.5mm, inner ysep=2.5mm, outer sep=.4pt, align=flush center,
+    text=D12Ink, font=\fontsize{9.5}{12.5}\selectfont},
+  fast/.style={card, draw=D12Teal, minimum height=13mm},
+  async/.style={card, draw=D12Amber, minimum width=72mm, minimum height=17mm},
+  loop core/.style={card, draw=D12Blue, text width=42mm, minimum width=47mm, minimum height=29mm,
+    font=\bfseries\fontsize{9.5}{12.5}\selectfont},
+  group box/.style={draw, rounded corners=2.5mm, line width=.7pt,
+    inner sep=0pt, outer sep=.4pt},
+  group title/.style={inner sep=0pt, align=flush center, text=D12Ink,
+    font=\bfseries\fontsize{10}{12.5}\selectfont},
+  edge text/.style={fill=D12PaleTeal, inner xsep=1mm, inner ysep=.5mm, align=flush center,
+    text=D12Ink, font=\fontsize{9}{12.5}\selectfont},
+  flow/.style={draw=D12Teal, line width=.7pt, rounded corners=1.8mm,
+    -{Latex[length=2.5mm,width=1.6mm]}},
+  async flow/.style={flow, draw=D12Amber, dash pattern=on 2.6pt off 2pt},
+  loop flow/.style={flow, draw=D12Blue, line width=.9pt,
+    -{Latex[length=3mm,width=2mm]}}
+]
+\node[group title] at (0,12)
+  {分级异步验证：减少串行等待，防范 Reward Hacking 与隐式 Bug};
+\node[fast, minimum width=51mm, minimum height=9mm] (cand) at (-41,0)
+  {Coder 生成候选 Kernel};
+\node[fast, minimum width=59mm] (g1) at (-41,-21)
+  {Gate 1：轻量同步检查\\
+   编译、静态校验、小 Shape 测试};
+\node[fast, minimum width=56mm] (next) at (45,-21)
+  {返回主循环，进入下一轮\\
+   （主链路不阻塞）};
+\node[async] (g2) at (-41,-49)
+  {Gate 2：动态边界与性能\\
+   动态 Shape、掩码 / 空块边界、Geomean};
+\node[async] (g3) at (-41,-75)
+  {Gate 3：上线前大量的压测\\
+   全量盲测、Sanitizer、掉点监控};
+
+\node[group title] at (0,-105)
+  {系统的头与尾：头部 Data 驱动探索，尾部 Bench 验证结果};
+\node[loop core] (head) at (-53,-129)
+  {头部：Data\\
+   Kernel Schema\\与 schema\_wiki\\
+   提供设计先验};
+\node[loop core] (mid) at (0,-129)
+  {中部：Planner–Code\\
+   设计空间树搜索\\
+   与受控代码实现};
+\node[loop core] (tail) at (53,-129)
+  {尾部：Bench\\
+   分层的正确性\\与速度基准\\
+   以实测结果为准};
+
+\begin{scope}[on background layer]
+  \node[group box, draw=D12Teal, fill=D12PaleTeal, fit={(-81,19) (81,-89)}] {};
+  \node[group box, draw=D12Blue, fill=D12PaleBlue, fit={(-81,-98) (81,-150)}] {};
+\end{scope}
+
+\draw[flow] (cand) -- (g1);
+\draw[flow] (g1) -- node[edge text] {通过即放行} (next);
+\draw[async flow] (g1) -- node[edge text] {后台按优先级异步触发} (g2);
+\draw[async flow] (g2) -- (g3);
+\draw[async flow] (g3.east) -- (next.south |- g3.east)
+  -- node[edge text] {发现缺陷则告警回滚} (next.south);
+
+\draw[loop flow] (head) -- (mid);
+\draw[loop flow] (mid) -- (tail);
+\end{tikzpicture}%
+\endgroup%

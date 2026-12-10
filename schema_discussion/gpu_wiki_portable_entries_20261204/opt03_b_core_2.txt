@@ -1,0 +1,138 @@
+60001
+CUTLASS 例 89 的 SM103 K-major、VS16、M128/N256/K64/L1 实例中，SFA 跨 512 个 UE4M3 元素，SFB 跨 1,024 个。第 r 行、第 k 项的物理偏移为 512*(r//128)+16*(r%8)+128*((r//8)%4)+4*((r%128)//32)+k//16。K64 只有四个逻辑 scale 组，每组 16 个 k 对同一物理值广播。行、k、batch 或 atom shape 变更后须重算整个布局。
+A(0,0)=A(0,15)=0，A(0,16)=1，A(1,0)=16。scale 用 cosize 分配，直接按稠密 (r,k) 写会多分配且读错。把 K32 的浮点尺度改为两个相邻 K16 分组时，两个新位置须编码成该格式能表示的实际值；UE4M3 的饱和、下溢与舍入可以改变解量化结果。
+60002
+CuTe 的 layout 把逻辑坐标映到元素偏移，shape=(2,3)、stride=(1,4) 的 (i,j) 映为 i+4j。六个地址 0、1、4、5、8、9，所以 size=6，cosize=10。只有六项的缓冲不能承载后两行坐标。以字节分配还要乘元素宽度。
+令第二步长为 0，多个逻辑列会指向同一存储；可用于广播读取，写入时需考虑覆盖或竞争。slice、compose、coalesce 等采用同一映射原则，构造 view 本身不发出 copy。
+60003
+local_tile 用 CTA 坐标切子张量；TiledCopy 再把 tile 的源/目的按 thread 与 value 的映射分区。partition_S 与 partition_D 只是选择当前参与者看见的视图。只有实际 copy 的 atom 才产生 load/store，还必须满足地址空间、自然对齐、每条指令要求的线程集合及尾块谓词。
+把每个源元素填成其逻辑坐标，沿一个 warp 的 thread_id 列出源与目的的全部物理偏移。两个分片即使 size 相等也可能错置行列；以独一无二的坐标值检查经过 copy 后的目的，能比全常数更早发现问题。
+60004
+用该 atom 的 ARegisters/BRegisters/CRegisters/DRegisters（稀疏另有 ERegisters）读取每 lane 的寄存器类型和数组 extent。寄存器个数取决于 shape、输入编码、主序与累加器；两个 half 可打进一个 32-bit 字。不要用 tile 的元素总数填每个 lane 的接口。
+以 SM80 m16n8k16 行列 FP16→FP32 的 mma.sync 为例，每 lane A/B 各 4/2 个 32 位打包字，C 和 D 各 4 个 FP32。更换 m16n8k8 或累加类型要按其签名重算。寄存器顺序还需按操作数在 lane/value 布局的坐标装载。
+60005
+SM90a 的 M64 GMMA 由 128 个线程参与。SS 让 A、B 各用一个 64 位 shared descriptor；RS 的 A 改成每 lane 四个 uint32_t，B 保持 descriptor。部分 RS 特化限定 A 为 K-major，直接转型 shared 指针不能生成这四个寄存器字。
+每 lane 有 N/2 个输出元素。F32/S32 各需 N/2 个 32 位字，F16 两项打包只需 N/4；N=16→24 时 F32 是 8→12，F16 是 4→6。稀疏源另需 metadata，异步 GMMA 还要满足 fence、commit 与 wait 的访问次序。
+60006
+在 CUTLASS 的 SM100 F16/BF16 atom，M128、N24、单 CTA 的 SS 几何允许 N 为 8 的倍数；把 A 改作 TMEM 的 TS 后同一 M 要求 N 为 16 的倍数，N24 被拒而 N32 可继续检查。K、major、dtype、稀疏元数据和 CTA 对共同约束可选特化。
+SM103 narrow precision 的指令宽度与 collective K tile 各有门槛。测试要同时记录输入 A/B 来自 shared 或 TMEM、scale 粒度以及 cluster 几何；设备名含 Blackwell 不足以确定选择的 atom。
+60007
+软件 blockwise GEMM 用 (floor(m/Gm),floor(k/Gk)) 选 A scale、(floor(n/Gn),floor(k/Gk)) 选 B scale。Gm/Gn/Gk=(64,1,128) 时 A(63,127) 与 A(0,0) 共用尺度，m=64 换组；B 的 n 每加 1 就换组。物理 scale 的 M/N-major 或 K-major 决定实际内存步长。
+转置改算 Dᵀ=αBᵀAᵀ+βCᵀ 时同时交换 A/B 和 Gm/Gn。用相邻行组和 K 组都不同的尺度构造对照。例 81 的软件缩放接口和 native blockscaled MMA 的打包硬件 scale 需分别解码。
+60008
+把 shared 槽的复用条件拆成两个事件：producer 已将对应 phase 的数据交给 consumer，以及 consumer 已完成所有还在引用该槽的异步工作。前者允许读取，后者允许下轮覆盖。多 stage 环每次绕回须推进 phase，不能仅看到相同槽号就读取。
+SM80 cp.async 走 commit_group/wait_group 并按消费范围同步；Hopper TMA 需期待事务字节与 barrier phase，异步 GMMA 的操作数寿命持续至适当的 warpgroup 等待。若 A/B 共享 stage 索引，两侧实际可用 stage 数和 policy 必须相合。
+60009
+TMEM LOAD 用一个 32-bit 地址寄存器，返回每 lane 的若干 32-bit 数据字；STORE 反向。16dp×32b 的真实形态是 16x32bx2，R 次重复为 R 个字。16dp×64、16dp×128、16dp×256、32dp×32 各是 R、2R、4R、R 个字。16dp×256、R=1 已经占 4 个数据字。
+在所列 SM100 头里，前两种窄形态与 32dp×32 可到 R=128；16dp×128 到 64，16dp×256 到 32，R 取 2 的幂。后缀 16b 改变分量打包；在目标寄存器可用或 store 完成之前按协议 wait::ld/st。
+60010
+从消费者的 operand role、GMEM major、元素位宽和 MMA 形状反推 shared layout。TensorOp 的 Congruous/Crosswise 是指定形态的地址置换；两者占相同容量也不保证同一 (row,k) 在同一 shared bank。producer copy 与 MMA descriptor/iterator 必须对每个逻辑坐标指向同一元素。
+先把 A 与 B 各填一组编码了行/列/K 的值，统计每 lane 每条 shared 指令的字节地址与 bank。分别验证拷入和消费者重读后的坐标。广播同址和不同地址落同 bank 的冲突口径不同。
+60011
+Epilogue 要区分 accumulator、ElementCompute、旧 C、D 各自的类型。典型 LinearCombination 在 compute 类型里算 α·acc+β·C，然后转换到 D。输出每次搬 kElementsPerAccess 个逻辑项，其字节对齐取决于 ElementOutput；尾块仍要屏蔽无效位置。
+把 α=0.5、β=1、acc=28、旧 C=1 代入得到 D=15；β=0 的支持路径可不读取 C。测试 bias/activation 时分别检查激活前 Aux 与最终 D，尤其是把负值经 ReLU 压到 0 时。
+60012
+先选 ArchTag、OperatorClass、输入/累加类型、访存对齐，再选 tile、cluster、stage 预算与 schedule。CollectiveBuilder 根据它们构建实际 mainloop。异步 A/B 数据搬运、MMA 所有权和 epilogue 的 consumer/producer 都要与 kernel schedule 相容。
+同一个 M×N 可以对应不同 CTA group、TMA/普通 copy、SS/TS 或缩放操作。用具体 tile 与 C/D 类型查询已实例化的 DispatchPolicy；核可用 shared 需扣掉 epilogue、barriers 和存储对齐，再评估实际 stage 数。
+60013
+实例化失败时取诊断中第一个涉及用户 shape、layout 或 dtype 的 static_assert，把类型展开为数字，再查它约束哪一层。典型反例是 size 相等但划分无法整除，或 A/B 分区 PIPE=3、2 而 policy=2。先修该层输入，随后才能验证更深的 collective。
+检目标宏、动态指针对齐、运行时 can_implement 与静态 trait 各是独立步骤。负向对照只改变一个轴，例如把 M128/N24 的 A 来源从 SS 改 TS 触发 N%16，再改 N32 过该几何谓词。
+60014
+SM100 多种稀疏 SS mma_unpack 的 sparse_args 需要一个 uint32_t，编码 TMEM metadata 地址及最低位 id2；先取最低位，再清除此位得到对齐地址。A/B 描述 shared、C/D 在 TMEM。SM120 的 warp 稀疏接口从 A 解出 tA/tE，按 RegTypeA/RegTypeE 检查寄存器数组。
+检查 size 前先按 atom 的寄存器类型 recast。四个逻辑 FP16 项打包成两个 uint32_t 接口字，大小比较应使用后者。bitmap、压缩稀疏 payload、metadata 的表示与空间各异，不能直接互传。
+60015
+对于前向卷积，用输出 (n,p,q,kout) 回看输入 (n,p·stride_h−pad_h+r·dilation_h,q·stride_w−pad_w+s·dilation_w,cin)，越界项填 0，沿 r/s/cin 归约。dgrad 对输入位置求贡献，wgrad 对滤波器位置累加批/空间；换迭代器时访问角色与 stride 条件相应变化。
+先用非方形 H/W、非对称 padding 和至少一个边点，检查 iterator 的物理布局，再与朴素循环的完整张量对照。split-K 若需要独立归并，还应核临时累加类型与输出写回次数。
+60016
+warp testbed 约束 MMA 的 lane 分片，threadblock testbed 还包含 copy、shared 与边界，device testbed 才覆盖 launch、全问题及 epilogue。看到静态测试类型只知配置被声明；要断言已通过，须有实际运行状态和输出。
+选择不整除 tile 的 M/N、非零旧 C、非对称 A/B 和足以跨多次 MMA 的 K。先以实际 dtype 解码，FP32 或指定 accumulator 积累，再做相同 epilogue。对 split-K、饱和和量化测试独立指定 order、尺度、舍入与允许误差。
+60017
+由已选 kernel 的实际别名沿 Kernel::CollectiveMainloop/Epilogue、DispatchPolicy、UnderlyingProblemShape、operand traits 向下展开。默认模板经 partial specialization 后可能改为另一个 descriptor 或 layout。判定以完整 target、operand 类型与条件相同的特化为准。
+可用编译期 is_same/static_assert 检查预期类型，用 sizeof/alignof 检查确切实例的存储。再以真实 Arguments 调用 can_implement 检查数据指针和 runtime stride；类型等价不能保证实际 buffer 合法。
+60018
+CUTLASS 例 77 的 context 用 M256/N128 和 TMA，将 M 解释为 query 序列；generation 用 M128、最多 32 个 query 分组，N=64/128/256，cp.async 适配不规则 KV。4.1.0 对 fmha_gen 单列 head_dim=128，前向总览给出的 32/64/128 不能全套到 generation。
+常规 backward 用 128 长 query/KV tile，先从 O、dO 求行归约，再主反向，最后 FP32 dQ 转目标精度。端到端应计三段。权重吸收的 MLA latent=512、RoPE=64，TMA 可用无分页或 128-token 页，cp.async 接 ≤128 的二次幂；64 可走后者，96 不满足。
+60019
+设内层 layout I 把坐标变成索引，composition(O,I) 给出 O(I(x)) 的物理偏移。logical_divide 把原坐标拆成 tile 内坐标与剩余 tile 编号；tile 形状相同但 stride 不同，映射出的物理偏移也会不同。
+例如长度 8、步长 2 的一维布局，分成长度 4 的 tile，tile 内 t 与 tile 号 q 的地址为 2*(t+4q)。从 tile 1 的 t=0/3 读到 8/14；把这四项当内存连续便会读错。对广播/带洞布局先列逻辑输入→偏移，再判可写别名。
+60020
+GMEM 的 row-major/column-major 由每个操作数的逻辑轴决定。在 (M,K,L) 视图中 stride (K,1,MK) 表示每行 K 连续，(1,M,MK) 则 M 连续。M=3、K=5、L=2 时分别为 (5,1,15) 和 (1,3,15)；单 batch 的具名 packed helper 将第三项置 0。
+对 copy 原子分别查 SrcLayout、DstLayout 以及每线程元素数。FP16 的 8 元素访问是 16 B，指针和每次算出的起点都要对齐；MMA 的 B 可能从 transposed 或 interleaved view 读取，应从逻辑坐标与 stride 验每一侧。
+60021
+选 epilogue builder 前确认 C 是否读取、D 的格式和对齐、aux 与 bias 的广播轴，以及融合回调的顺序。一个分叉树可先计算 z=α·acc+β·C+b，既写 Aux=z，又写 D=activation(z)；若只写 ReLU 之后的值，将丢失训练所需负值。
+direct store、TMA store 与 visitor 是不同 schedule/输出协议。给负、零、正三种累加值，同查主输出和 Aux；TMA 的异步写还需在重用共享槽前完成相应 store-group 的等待。
+70001
+CUTLASS DSL 4.4.0 的这个 blockscaled 例默认计算纯 A×Bᵀ，c_tensor 是写目的。建立与被测端分离的 A、B 两侧 payload 和 scale 副本，各自真实解码，按实际分组扩到 K，在 FP32 中沿 K 累加后转 BF16。直接把 kernel 产出的 D 当作输入会得到循环验证。
+移植要求 α、旧 C 与 D 别名的 ABI，要在写之前保存 C。M129/N128/K256 的人工点积全为 28，α=.5 得 14，另加原 C=1 得 15，16512 个输出含尾行都要核。若把 K32 改写为两个 K16 的 UE4M3 尺度，引入的量化误差按转换后的实际 payload/scale 重算。SM103 例 89 的 M128/N256/K64/L1 两侧 scale 物理容量是 512/1024 个元素。
+70002
+CuTe DSL 的 tensor view 是数据引擎与 layout 的配对。make_layout、domain_offset、slice、group_modes 重排逻辑坐标或改变起点，不会自动在 GMEM/SMEM/RMEM 之间搬运。保留底层存储直到 consumer 完成，recast 另检起点对齐、位宽与跨度。
+例如 shape=(2,3)、stride=(1,4)，取列 2 时起点增 8、两个元素连续。整块视图有六个逻辑元素，占到元素偏移 9。以 size 分配或用紧密拷贝替代实际索引会读错。
+70003
+先说明方向和完成机制。TMA global→shared 的 producer 布置 barrier 与本 stage 的期待字节，再发出 TMA；消费者在对应 phase 的事务到齐后读 shared。普通 cp.async 走 commit/wait group，TMEM ld/st 有自己的 wait 语义，epilogue TMA store 的共享源需等 bulk store 读完或相应 group 完成再覆盖。
+将两种输入和两组 scale 的 copy 都接在一个 stage 时按各自真实搬运字节求和。选举一个 lane 发指令与等待的 CTA/warpgroup 参与者不同；边界或被 mask 的线程仍需履行协议要求的集合参与。
+70004
+warp 的 shuffle/ballot mask 必须与执行集合及源 lane 相容；一个 elected lane 可以代表一组发起某些操作，不能替代该集合必须到齐的 barrier。warpgroup 含四个 warp，CTA 的多个 warpgroup 另有各自职责。
+寄存器重分配按目标支持的 setmaxnreg 协议成组增/减。producer 归还的额度必须在 consumer 提高预算之前可用；实际占用、每线程指令预算与可被调度的 active warp 要分别测量。
+70005
+先按 SM 与精度选 mma atom 再 make_tiled_mma，partition_A/B 给当前参与线程或 warpgroup 的源坐标，make_fragment 创建匹配的寄存器或 TMEM 视图。SM90a GMMA SS/RS 与 SM100 的 SS/TS 有不同的数据源；使用指针类型正确仍需 descriptor 的 major、leading stride 和对齐正确。
+首个 K tile 可按接口关闭旧累加，后续 tile 要累加到同一结果。待 commit/wait 或对应 mbarrier 完成再由 epilogue 读取。用只有第二个 K tile 非零的输入，可查出每轮误清零或错等 phase。
+70006
+fma_packed_f32x2 作用于两条 FP32 lane，各自做融合乘加；recast 成 packed word 只改解释。exp2(x) 求 2^x，softmax 若用自然分数 s，需计算 exp2((s−m)*log2(e))。将尺度提前或在 BF16 舍入前后移动会改变结果。
+以两分数 (0,ln2)、V=(3,9) 作参考，用自然 exp 得权重 1/3、2/3，输出 7。换底时连同 scale 与 LSE 输出的底数一起核；单查输出范围或总和为 1 识别不了漏乘 log2(e) 的错误。
+70007
+CuTe DSL 编译键要区分目标架构、静态参数、shape/stride/dtype、对齐承诺和 kernel 配置；DLPack 的 tensor 指针与当前 stream 属实际调用寿命。改变静态 head_dim 或 tile 会生成不同 specialization，改变同类型数据值未必需要重编。
+用同一 shape 的转置 view 检验 FFI 是否传递真实 stride，跨 stream 使用时建立生产者与消费者依赖。主机 JIT 能生成模块只证所用编译器接受；加载、launch、正确性和计时各自需检查。
+70008
+paged causal prefill 逐请求用 HND 页表取有效 KV，根据 cu_seqlens_q 与各序列 Q/K 的相对位置设因果边界，Q heads 可整除映射到 KV heads。decode 的 SQ=1，按 seq_lens、page table、head 映射以及 bmm1/bmm2 的 scale 算同一行输出。
+SM90 的 backward 共享 KV head 时多个 Q heads 的 dK/dV 要用 FP32 累加临时区；单 Q/KV head 配对时相应输出 dtype 须匹配 Q。验证 prefill、decode、主反向与最终 convert 各自的输出和计时范围。
+70009
+GDN 的新状态会被后续 chunk 消费。选 M64 时，一个完整 64-token 块仍可能有无效配对尾块；static_tma_full_chunks 只有 T%128==0 时可走。用 T=64 与 128 对照，分别核 token 输出、final_state 和补齐区。
+QSA prefill 从给定 sparse index 收集有效的 KV，再 mask 无效项、归一并写实际输出。将非法项指向不同 V 哨兵，正确结果应保持；修改有效 V 则输出改变。图 replay 还要把 ticket/tbase 等可变状态复位，eager 一次通过不足以证多次 replay。
+70010
+做交叉熵 weighted mean 时，分母是有效 target 的类别权重之和。两行 logits=(0,ln3)，target=(0,1)，权重 (1,3)，另添一行 ignore_index。有效损失为 ln4 与 3ln(4/3)，sum≈2.24934，mean 除 4 得≈0.56234；无权时分母为有效行数 2，得≈0.83699。
+合并局部 softmax 要将各组按全行最大值重标定，然后再加分子分母。RMSNorm 则在规定轴计算 mean(x²)+eps。Top-k 的 tie-break、排序使用的 dtype、概率在哪组类别上归一，都能在形状和总和完全一样时改变下游索引。
+70011
+先核运算返回、被改写的输出和持久状态，再按实际 reference dtype、atol/rtol、允许不匹配比例判断。将调试打印限到指定 CTA/warp/lane 和一个坐标，记录逻辑下标与物理偏移；许多 lane 打印同一值不足以确认映射正确。
+基准先做热身，CUDA events 包住目标 stream 上指定次数，结束后同步再取每次均值。调试打印、编译、输入构造与 graph capture 若在时窗内都会改变结论，应和不含它们的热 kernel 窗分别标注。
+70012
+SM120 上把 recurrent state 在 K-last/V-last 间改排，会同时改内层连续轴、可用 copy width、warp 分工和寄存器压力。验证时改变相邻 k 与 v 的元素值，核本步输出和下一步读回的状态；只测一个全零初值不能识别写回 layout 错误。
+TMA 和另一个 copy 设计需要已满足的对齐、有效行、producer 数、stage 预算与可驻留 CTA。高 L1/L2 命中率本身不能证明 DRAM 已饱和；在同一具体 kernel 比较请求/实际字节、有效 warp 与时间。
+70013
+对 R 个 stage 的环，状态至少含 slot 和 phase。producer_acquire 等这个槽的上一轮 consumer_release，填好后 producer_commit；consumer_wait 等本轮数据，完成包括异步 MMA 在内的消费后 release。advance 越过 R 个槽时翻 phase。
+令 R=2，消费第 0 轮槽 0 时 producer 可以填槽 1，但重写第 2 轮槽 0 前必须看到第 0 轮对应的释放。漏切 phase 可能误用旧 ready。多 warpgroup 与 cluster 的参与者数、事务字节、尾部 drain 需对应实际循环。
+80001
+tcgen05 block-scaled MMA 分开传 D 的 TMEM 地址、A/B 描述符、指令描述字、两侧 scale 的 TMEM 地址和是否累加等操作数。K96 时 block16 每行/列消耗 6 个逻辑 scale，block32 消耗 3 个；实际物理布置另由 scale layout 指定。
+在 ptxas 13.1.115、sm_103a 上，单 CTA 教学探针的 block16 汇编为一处 UTCOMMA.BLOCK16。例 89 的静态 cubin 分别有单/双 CTA 实例；二者的偏移和参与者协议不可混用。该教学 PTX 只用于汇编/反汇编，未初始化可运行的 TMEM 和数据。
+80002
+generic sm_103、family sm_103f、specific sm_103a 可接受不同 PTX；ISA 版本、ptxas 版本、整条指令的类型及操作数都属于测试条件。13.1.1 下 cvt.rn.satfinite.e2m1x2.f32 在 103f/103a 接受，generic 拒绝；add.rn.f32x2 在表中四版三个目标均接受。未测格保留未知。
+用完整 .entry 文件只改一项 target/指令，直接运行 ptxas、保存 stderr 和退出状态，再查 cubin 中实际保留的机器指令。旧版本不能解析指定 .version、操作数非法、合法但静态 DCE，是不同的失败层。静态接受不等于在 GPU 得到正确值。
+80003
+cp.async.cg.shared.global 将 global 的数据送到 shared，方向、缓存修饰、地址空间和拷贝字节由具体指令决定；16 B 的变体需满足相应对齐。group commit/wait 建立该批异步拷贝完成条件，跨线程消费再按参与范围同步。
+TMA tensor load 还需合法 tensormap、坐标、shared 目的与 mbarrier 完成字节。反向 TMA store 用 bulk group 完成协议。ldmatrix/stmatrix 使用特定 lane 集合提供行地址与 fragment，不能把普通 global 指针直接当 shared 地址。
+80004
+mbarrier 的 arrival count 与事务字节分别计数。先初始化与参与者数对应的 barrier，再按该阶段协议登记 expected bytes；到达次数和事务都满足才能等待指定 phase 的完成。下一轮复用需更新 parity，跨 CTA 要用合法 cluster 地址及对应 scope。
+fence.proxy.async 解决通用与异步代理访问的可见性，bar.sync 让指定 CTA 参与线程会合，acquire/release 原子约束匹配发布与观察。三者的对象和范围不同。先写出 producer 与 consumer 各自访问哪块内存、由谁交付，才能选对等待。
+80005
+warp mma.sync 以寄存器 tuple 传 A/B/C/D，shape、row/col、乘数类型、累计类型共同固定每个 tuple 的宽度。Hopper wgmma.mma_async 改为 warpgroup，SS/RS 的 A 来源不同；Blackwell tcgen05 的 D 可落 TMEM，A/B 用相应描述符/地址，另有 idesc。
+稀疏 mma.sp/scaled 还增加 metadata 或 scale，先确认对该 shape 的编码与 lane 归属。用只有一个 (m,k) 和 (k,n) 非零的矩阵检查输出落点，再查静态代码是否选了预想的指令。
+80006
+把 PTX 助记符的类型、舍入模式和打包次序一起保存。cvt.rn.satfinite 的饱和语义与普通 IEEE 溢出到 Inf 不同；两路窄化能同时改变数值与字内位置。给正负、可溢出值和一个中点，分别检查两个子字段。
+redux.sync、shfl.sync、vote.sync 的成员 mask 必须与执行集合相容；shfl 的源 lane 也须有效。逻辑掩码不同但活跃数相同可给不同结果。REDUX/CREDUX 的 SASS 还受整数/浮点与 target 影响，应在同一 cubin 中读取。
+80007
+按 CTA group 协议分配 TMEM，各参与者从指定 shared 地址取得分配结果，使用者遵守线程角色与所需对齐。tcgen05.mma 异步写 accumulator；commit 到 mbarrier，再等对应 phase 后才能读结果。tcgen05.ld/st 对应 wait::ld/st，地址复用不能提早到指令刚发出。
+释放前确认所有有效消费者、异步读取和写入已经完成，用分配时同组和列数执行 dealloc，再按协议交还 allocation permit。双 CTA 路径还需双方成对参与，不能拿单 CTA 的 barrier/释放位置直接套用。
+80008
+inline PTX 的输出、读写和输入约束分别给编译器寄存器类与数据依赖，如 32 位整型 r、64 位整型 l、FP32 f。predicate 通常在花括号局部声明，并用 setp/selp 在 C++ 可表示类型与 predicate 间转换。指针所指空间还需按指令要求变换。
+volatile 约束编译器保留相应副作用，memory clobber 表达编译器层面的内存效果，二者都不等价于设备线程间的 fence/barrier。若有 target 宏或 fallback，分别编出实际目标 PTX 与 cubin，检查最终执行的那一支。
+90001
+同一个输入、工具链和目标生成的 PTX .entry 与 cuobjdump 的 Function 用完整 mangled symbol 配对。例 89 的 CUDA 13.1.115、sm_103a cubin 中，单 CTA 符号摘要 d8ee41e53128 有 8 处 UTCOMMA.BLOCK16，首个函数相对 PC 0xc080；双 CTA bbdc42f373f6 有 8 处 UTCOMMA.2CTA.BLOCK16，首个 0xf380。
+独立教学模块 probe_block16 只有一处，首相对 PC **0xb0**。在同一目录用 ptxas -arch=sm_103a blockscaled.ptx -o probe.cubin，再用 cuobjdump --dump-sass probe.cubin 读自己的对象。该模块仅用于静态组装，不能用于假定已建立 TMEM/初始状态的执行测试。静态位置数与动态执行次数分开。
+90002
+同一 NCU action 的绝对 PC 可交给 sass_by_pc、ptx_by_pc、source_info。B300 的 LDGSTS 0x100055df970 对应 LDGSTS.E.BYPASS.128、16 B cp.async.cg.shared.global 和 ldgsts.cu:20。该 action 的三个聚合计数无 IDs；launch__registers_per_thread 的 ID 0 对应 32 regs/thread，不指向 PC。
+另一 BF16 GEMM 报告的 161 个选中地址能读出 SASS，PTX/源行缺失。即使另一个报告有同一 opcode 及源码也不能借来填这个 action 的缺项。只有逐 PC 指标的实例和值配对后，才可在采样口径内归因热点。
+90003
+B300 模型字段族 throughput_tflops_per_precision 中，FP16→FP32 为 2291，另一个整卡模型的 BF16 默认值 2290.0；两种 FP4 为 4582 与 9164，FP64 via DMMA 为 1.1，INT8→INT32 标量缺失。单项 unit 空；两种 FP4 有独立的 TFLOPS 推导对照，不能把每一数值当已选 kernel 的实测。
+4582 对应 .kind::f8f6f4 的 dense E2M1 K32 路径，9164 对应 .kind::mxf4.block_scale.block32 的 K64 路径。选择模型时先核 dtype、指令 kind、每指令 FLOP、参与 SM 和时钟。缺失 INT8 不可填零。
+90004
+SASS 的 scoreboard dependency、wait mask、stall/yield 和 register reuse 提供静态调度信息。wait mask 要与产生依赖的读/写 barrier 槽在同一函数和控制流内配对；同一数字可在后续程序点重用。PTX 的 mbarrier 则是程序显式操作的同步对象。
+静态 stall 字段不能直接加总成动态等待周期。若要分辨指令依赖、内存长延迟和发射不足，需同一 action 的指令位置、活跃/可发射 warp 和匹配的停顿采样。没有 correlation IDs 时保留整核范围。

@@ -1,0 +1,21 @@
+{
+  "id": "failed-node-recovery",
+  "category": "extract_tools",
+  "problem": "有些调用的进程已经退出，记录仍停在“未确认终止”。恢复单个失败节点时，又往往要等整个算子的其他调用结束。退出后的收尾和失败节点的重试不够方便，拖慢了后续工作。2026-11-18 复核已实现的 scoped 恢复又发现：消费请求时清除拒因，却未先传入下一次 feedback，使局部恢复缺少修稿依据。",
+  "evidence": [
+    "基线 58a4d92 的 restart_evidence 要求整个 run 无在途调用，活跃 Runner 的普通 resume 只返回 already_running。",
+    "原2.3.0实现由schema_extract/tools/runner.py::_consume_scope_retries/_reconcile_orphans的唯一写者结算目标范围并保留健康兄弟，当时仍使用attempt、阶段和算子截止约束；本条只保留历史依据，不描述当前时间策略。",
+    "schema_extract/tools/tests/test_scoped_recovery.py 的五个集中用例通过，覆盖兄弟进展、父变更/控制优先级、无 ack 消费、stop 撤销和原超时接管；本地进程场景覆盖 gate 登记失败及 leader 退出后代收尾。这是原 2.3.0 修复的验证记录。",
+    "schema_discussion/extract_six_full_20261118/RECEIPT_RECOVERY_0810.md：原冻结 scoped 消费在清除 owner.reason 前没有写入 feedback；本批选择已有 whole-run 路径保留拒因。当前工作树 runner.py::_consume_scope_retries 已与普通 resume 的去重反馈行为对齐，4 项定向检查覆盖反馈持久化、幂等重放以及计数/批准不变。",
+    "schema_discussion/extract_six_full_20261118/MOE_PARTIAL_RECOVERY.md：本批 P5 split_k 失败已经结清但 mega 健康在途；冻结局部恢复不能可靠携带拒因，因此需等健康兄弟自然完成后再核对 whole-run 恢复。报告没有实际执行丢反馈的 scoped 请求，不能记为已发生线上反馈丢失。",
+    "schema_discussion/extract_six_full_20261118/SOURCE_FIX_FINAL_REVIEW.md 复核当前 scoped 反馈修复；本次沿用原失败节点恢复 ID 补正已有能力的遗漏，不另建副本。",
+    "schema_discussion/issue_optimization_20261119/ROUND2_RUNTIME.md：test_scoped_recovery 覆盖原拒因仅补一次、健康兄弟、来源变化、pause、次数及未知终止 fence；当前恢复测试使用真实 launch 前失败与 confirm_termination，第三轮删减复核见 schema_discussion/issue_optimization_20261119/ROUND4_REVIEW_AND_ARCHIVE.md。"
+  ],
+  "proposal": "沿用 Runner 和 retries 账本提供 resume --scope；严格绑定失败身份与依赖，结算后有限恢复，未知终止保持 fence，重试不增加额度。消费 scoped 请求时，在清除拒因前按普通恢复相同的去重规则保留反馈。",
+  "necessity": "即使没有升级基础设施，普通调用失败也会遇到这个问题。已有可恢复的分支长时间等待，影响整个算子的完成时间；漏传拒因又会妨碍定点修稿，导致重复劳动或被迫等待 whole-run 恢复条件。",
+  "decision": {
+    "outcome": "resolved",
+    "version": "2.5.1",
+    "reason": "2.5.1 的 scoped retry 在清除拒因前按普通恢复的去重规则补入 feedback，保留单范围身份、来源依赖、健康兄弟、终止结清、原调用次数及控制优先级。当前回归通过，第三轮只删测试中被覆盖的赋值，真实终止确认及断言仍执行。2.3.0 的超时接管仅作为历史依据，不作为当前恢复策略。"
+  }
+}

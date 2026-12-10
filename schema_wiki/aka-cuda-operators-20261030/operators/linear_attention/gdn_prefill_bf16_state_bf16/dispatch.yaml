@@ -1,0 +1,69 @@
+designs:
+  root:
+    method: PREP solves 64-token triangular blocks, then a single chain carries authoritative FP32 state across chunks and writes final state
+    workload: Unsegmented VTT32, depth two, non-GQA, no permutation and staged K/Q mirrors
+  segmented:
+    method: Pass A publishes segment end states and decay factors, then pass C composes entries and recomputes the segment outputs
+    workload: Narrow VTT16 multi-segment calls with mirrored K/Q, no GQA and no permutation
+changes:
+  chain_tiles:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::CHAIN
+        - DESIGN.Tile_pipeline::CHAIN.MAIN
+    workload: Unsegmented value tiles differing from the VTT32 depth-two representative
+    details:
+      - VTT16 uses grid.x=8, NPER=1, x2 ldmatrix, KSPLIT parity, stride 40 and depth 3 (165016 bytes). State/prediction arrays each shrink to 8192 bytes. VTT32 depth three prefetches two chunks and grows 123024 to 171160 bytes.
+      - VTT64 uses grid.x=2, NPER=4, x4, no parity split, stride 72 and depth 2 (151696 bytes). V swizzles at 128 bytes, Sreg takes 32768 bytes. The [128][65] FP32 transpose extends 508 bytes into stage_v.
+      - Only VTT64 with Lc=1 uses scalar row-zero RHS/U/O, direct stores and a rank-one state update. It passes DU through row zero of rhh with one CTA barrier.
+  prep_variants:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::PREP
+        - DESIGN.Tile_pipeline::PREP.MAIN
+        - DESIGN.Work_schedule::CHAIN
+        - DESIGN.Tile_pipeline::CHAIN.MAIN
+      segmented:
+        - DESIGN.Work_schedule::PREP
+        - DESIGN.Tile_pipeline::PREP.MAIN
+    workload: GQA prep and grid order on either baseline, KQTMA, PRE0 or LPT variants on the corresponding unsegmented chain
+    details:
+      - GQA shares K/Q loads, gram and mirrors per key head, then solves HV/H value heads. Ratios 2,3,8 preload g/beta, share B fragments and invert two heads in lockstep. Ratio>=4 scans in three phases. Generic ratio uses zero specialization.
+      - PREP uses (GX,slots) with head-fastest for one segment, else (slots,GX). KQTMA skips the mirror and loads four swizzled 64x64x1 boxes directly into CHAIN. PRE0 preissues four K/Q boxes plus V before prep completion and fetches planes afterwards.
+      - LPT makes PREP block (0,0) stable-sort requests by descending chunks, publishing perm[N]. CHAIN postpones initial-state loading until after the prep wait.
+  wide_segment:
+    type: parameter
+    baselines:
+      segmented:
+        - DESIGN.Work_schedule::PASS_A
+        - DESIGN.Work_schedule::PASS_C
+    workload: An initially VTT16-eligible input for which the wider multi-segment gate wins
+    details:
+      - Use <2,64,1> and <2,64,2>, grid (2,HV,N*Gw), 151696 shared bytes and [128][64] FP32 b_seg. Apply the same VTT64 parity, swizzle and one-row-tail changes as chain_tiles. G=2 passes the first segment state exactly up to finite arithmetic.
+      - For G>=3, scalar affine decay approximates the feedback transfer. If amax>1e-3 (empty segment factor is 1), segment zero reruns the full chain and others quit. The gate supplies no global error bound.
+  launch_combinations:
+    type: combination
+    baselines:
+      root:
+        - DESIGN.Work_schedule::CHAIN
+        - DESIGN.Work_schedule::PREP
+      segmented:
+        - DESIGN.Work_schedule::PASS_A
+        - DESIGN.Work_schedule::PASS_C
+        - DESIGN.Work_schedule::PREP
+    workload: Runtime launch gates on either full chain
+    details:
+      - Optional L2NORM precedes either path and disables KQTMA and PRE0. KQTMA can pair with VTT32 (including depth three), VTT64, GQA and perm. PRE0 requires unsegmented VTT16 without permutation, KQTMA or L2NORM. It can pair with GQA.
+      - GQA can pair with every width including either segmented arm. Perm can coexist with GQA, VTT32/64 and KQTMA. The segment and perm gates cannot coincide on 148 SMs but can coincide at larger SM counts with N>=8.
+code_selects:
+  - details:
+      - Let a=floor((T+63*N)/(64*N)), S=SMs. Start VTT16 if 8*HV*N<=S. Else VTT64 if 4*HV*N>S and (T>=4096 or ceil(T/64)<=2*N or 3*ceil(2*HV*N/S)<2*ceil(4*HV*N/S)). Otherwise VTT32, with depth three when a>=8.
+      - Only initial VTT16 evaluates segmentation. For c=8*HV*N, if 2*c<=S and a>=32, choose largest Gc<=8 with c*Gc<=S and floor(a/Gc)>=16. Discard Gc<2. For w=2*HV*N take the largest Gw<=8 with w*Gw<=S and floor(a/Gw)>=32. Discard Gw<2 or a<192.
+      - Select wide_segment if Gw>=2 and (Gc<2 or 100*Gw>205*Gc), otherwise narrow segmented if Gc>=2, else one chain. GQA when slots_ub*H>=S. Select perm at 8<=N<=32 or (2<=N<=32 and chain_blocks>S).
+      - Select KQTMA if no L2NORM, G=1, VTT>=32 and need+qin_bytes>l2_bytes. Select PRE0 only with KQTMA and L2NORM both off, G=1, VTT=16 and no perm. PREP axis order follows G.
+coverage:
+  - details:
+      - No full node covers segmented GQA. With final state requested and an even-indexed final VTT64 mini chunk, stage zero is reused for transpose while warps still read k0. There is no cross-warp retirement wait.
+      - Explicit cu_seqlens with missing auxiliary indices/offsets can be rejected. A noncontiguous core output can lose in-place updates on a temporary. Grow-only workspace/norm caches require stream serialization. Finite gates can still overflow, including 0*inf.

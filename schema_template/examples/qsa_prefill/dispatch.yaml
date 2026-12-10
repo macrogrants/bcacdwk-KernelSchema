@@ -1,0 +1,19 @@
+designs:
+  root:
+    method: Hash each row-block union, then use persistent ticketed CTAs with two softmax warpgroups, aliased S/P stages and cross-work KV/Q pipelining
+    workload: Step-15 fitted BF16 selections on either CP rank, with serialized eager calls on one current CUDA stream
+changes:
+  two_score_stages:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::ATTENTION.MMA
+        - DESIGN.Tile_pipeline::ATTENTION.Storage.accumulator
+    workload: Internal QSAForward constructor with s_stages=2
+    details: Two aliased S/P slots let QK lead PV by one tile (ahead=1). The first Y column moves from 192 to 128 as N*s_stages falls by 64. Keep the two KV stages, the two softmax warpgroups and the ticket protocol
+code_selects:
+  - details: On a cache miss the public host compiles QSAForward with default s_stages=3 (ahead=2) and caches the kernels. It submits preprocess then attention on the current stream, with no public two-stage selector
+coverage:
+  - details: In BF16 FIT v3 each fitted row has 512 distinct complete quads, so each actual union contains at least 32 tiles of 16 quads. The four-tile diagram samples two jobs to check ring reuse, a correction and the cross-work handoff
+  - details: A CTA can draw a terminal ticket first even when every row union is nonempty. It acknowledges the ticket and uses min(u,total_units-1) for the initial Q load before exit
+  - details: The workspace cache is shared across streams. Graph replay repeats the captured ticket base without advancing the host counter. Padded query rows can vote on rescaling, and halfmax has no peer-read barrier before the next tile overwrites it. Fast exp2/reciprocal lack independent error bounds

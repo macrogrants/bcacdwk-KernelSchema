@@ -1,0 +1,35 @@
+designs:
+  root:
+    method: An m64 CTA gathers indexed rows, computes FP8 QK and PV in TMEM, and uses CLC to claim more token/head items
+    workload: D512 outside the small-token long-top-k split gate, with nonempty effective key tiles for barrier progress
+  split8_merge:
+    method: Eight KV partitions emit FP32 partials and statistics and a second kernel normalizes one row/head per block
+    workload: At most 32 tokens, at most 64 heads and topk_budget>=1024 with D512, extended to D576 by qk_tail
+  cluster_m128:
+    method: Two CTAs share an m128 attention tile with distinct K and V rings, cluster max/sum exchange and paired TMEM retirement
+    workload: D576 and 128 heads, with a nonempty effective tile for each visited non-split item
+changes:
+  qk_tail:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Tile_pipeline::MAIN.Storage.q_slot
+        - DESIGN.Tile_pipeline::MAIN.Storage.kv_ring
+        - DESIGN.Tile_pipeline::MAIN.QK
+        - DESIGN.Tile_pipeline::MAIN.LOAD
+      split8_merge:
+        - DESIGN.Tile_pipeline::ATTENTION.Storage.q_slot
+        - DESIGN.Tile_pipeline::ATTENTION.Storage.kv_ring
+        - DESIGN.Tile_pipeline::ATTENTION.QK
+        - DESIGN.Tile_pipeline::ATTENTION.LOAD
+    workload: D576 on the m64 direct or split body
+    details:
+      - Bind two extra tensor maps at pointer+512, logical width 64 in a 128-byte zero-filled box. Q adds 8192 bytes at 191104. Each K stage adds 16384 at 199296+s*16384. Shared grows 191104 to 232064. Q/K expect_tx rises 32768/65536 to 40960/81920.
+      - Each of four load warps gathers eight tail groups. Append four 32-feature MMAs into the same score columns, with the padded 64 features contributing zero. Delay k_empty until tail issue finishes. PV still consumes only the first 512 features and the merge interface is unchanged.
+code_selects:
+  - details: Reject unsupported dimension/head count at the bound entry. Empty token count returns before launch. Test tokens<=32,heads<=64,topk>=1024 first and launch split8_{d512,d576} plus merge using private temporary FP32 partials/stats. Else choose cluster for D576 and 128 heads. All others use m64 by D.
+coverage:
+  - details:
+      - The cluster has its own tail at 207872, with 8192 bytes per K stage from 216064 and K expect_tx=40960. Cluster softmax uses its own range scaling. D576 m64 direct and split both need qk_tail.
+      - At active_topk=0 non-split QK and correction still wait for the first K/statistics but tile producers never arrive. The zero-sum epilogue cannot ensure progress. Split workers coherently skip empty partitions. The generator supplies positive lengths although Contract permits zero.
+      - Fixed/domain acceptance each passed 20/20. Fixed shape 4 (128 heads,D576,1024 tokens) had zero mismatches among 67108864 elements per seed. Shape 6 (64 heads,D576,24 tokens,topk=2052) used split plus tail, with 4 and 6 violations against an allowance of 786.

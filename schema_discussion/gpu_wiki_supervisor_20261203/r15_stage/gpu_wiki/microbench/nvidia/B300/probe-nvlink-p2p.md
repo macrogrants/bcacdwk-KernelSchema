@@ -1,0 +1,54 @@
+# 直连与远端拷贝
+
+从请求发起方、数据源和实际目的端读方向。相同尺寸下，远端路径的在途数和测量窗口也必须配对。 [返回主题](memory.md#local-peer-tma) · [Wiki 入口](../../../README.md)
+
+ATH 选取的读数与工程判断面向原授权读者。通过固定版本 `4b36474c` 的 `bash b300kb/tools/query.sh get <原键>` 回查各条。
+
+## 测量工况
+
+本表各工况的共同条件：对齐=256B(cudaMalloc)；稀疏性=dense；探针=nvlink_p2p.cu；page_gpu=GPU4↔GPU6, NUMA1 NV18 (memory.md:299)。
+
+| 原操作、窗口与状态 | 操作数、并发及工作集 | 所测量与读数 | 授权查询 |
+| --- | --- | --- | --- |
+| <a id="v-16c89e2699c2"></a>cp.async.bulk.tensor.2d(TMA) · ["UTMALDG.2D"]<br>local DRAM → CTA SMEM；原 D8=peer-DRAM 与 D1/mode=tmalocal/peer=0 冲突；原格未给具体计时边界；measured | grid=1；block=128；in_flight=1；tile=128x128；tilebytes=65536；dim=2D；格式=fp32(4B)；访问模式=tile；执行单元=TMA(dedicated) | txn_bytes=65536 B；bw_gbps=138.71 GB/s | `get c:nvlink_p2p/105a39bd` · [未报告字段](#missing-0344b5ada9e4) |
+| <a id="v-c8d680e67c1d"></a>cudaMemcpyPeerAsync(copy-engine)<br>peerDRAM-&gt;DRAM &#124; peer-DRAM(NVLink) &#124; copy(A-&gt;B) &#124; default；原格未给具体计时边界；measured；固定开销 | bytes=4096；dim=1D；格式=raw-bytes；访问模式=contiguous；执行单元=copy-engine(DMA) | bw_gbps=0.7 GB/s | `get c:nvlink_p2p/10d713b8` · [未报告字段](#missing-b2dd79220b99) |
+| <a id="v-4bc194242ef8"></a>cudaMemcpyPeerAsync(copy-engine)<br>peerDRAM-&gt;DRAM &#124; peer-DRAM(NVLink) &#124; copy(A-&gt;B) &#124; default；原格未给具体计时边界；measured；接近平稳吞吐 | bytes=134217728；dim=1D；格式=raw-bytes；访问模式=contiguous；执行单元=copy-engine(DMA) | bw_gbps=740.65 GB/s | `get c:nvlink_p2p/14dc8bc2` · [未报告字段](#missing-b2dd79220b99) |
+| <a id="v-ea4550a3a675"></a>cudaMemcpyPeerAsync x2 (copy-engine)<br>peerDRAM&lt;-&gt;DRAM &#124; peer-DRAM(NVLink) &#124; bidir &#124; default；原格未给具体计时边界；measured | nstreams=2；dirs=2；bytes=268435456；dim=1D；格式=raw-bytes；访问模式=contiguous；执行单元=copy-engine(DMA) | bw_gbps=1486.68 GB/s | `get c:nvlink_p2p/1f82b46f` · [未报告字段](#missing-b2dd79220b99) |
+| <a id="v-95c8882c2bfb"></a>ld.global.cg(__ldcg f4) · ["LDG.E.128.STRONG.GPU"]<br>peerDRAM-&gt;reg &#124; peer-DRAM(NVLink) &#124; load(peer read) &#124; default；原格未给具体计时边界；measured；接近平稳吞吐 | grid=592；block=256；bytes=268435456；dim=1D；vec=128-bit；格式=raw-bytes；访问模式=contiguous(streaming)；执行单元=LSU | txn_bytes=128 B；bw_gbps=726.22 GB/s | `get c:nvlink_p2p/220910cf` · [未报告字段](#missing-0344b5ada9e4) |
+| <a id="v-c0147b1b5da4"></a>cudaMemcpyPeerAsync(copy-engine)<br>peerDRAM-&gt;DRAM &#124; peer-DRAM(NVLink) &#124; copy(A-&gt;B) &#124; default；原格未给具体计时边界；measured；接近平稳吞吐 | bytes=16777216；dim=1D；格式=raw-bytes；访问模式=contiguous；执行单元=copy-engine(DMA) | bw_gbps=578.68 GB/s | `get c:nvlink_p2p/459bc5f4` · [未报告字段](#missing-b2dd79220b99) |
+| <a id="v-23f6c4e81a83"></a>cudaMemcpyPeerAsync x2 (copy-engine)<br>peerDRAM&lt;-&gt;DRAM &#124; peer-DRAM(NVLink) &#124; bidir &#124; default；原格未给具体计时边界；measured | nstreams=2；dirs=2；bytes=1048576；dim=1D；格式=raw-bytes；访问模式=contiguous；执行单元=copy-engine(DMA) | bw_gbps=135.69 GB/s | `get c:nvlink_p2p/464804bb` · [未报告字段](#missing-b2dd79220b99) |
+| <a id="v-ede2c1c2d611"></a>st.global.cg(__stcg f4) · ["STG.E","STG.E.128.STRONG.GPU"]<br>reg-&gt;peerDRAM &#124; peer-DRAM(NVLink) &#124; store(peer write) &#124; default；原格未给具体计时边界；measured；接近平稳吞吐 | grid=592；block=256；bytes=268435456；dim=1D；vec=128-bit；格式=raw-bytes；访问模式=contiguous(streaming)；执行单元=LSU | txn_bytes=128 B；bw_gbps=702.98 GB/s | `get c:nvlink_p2p/51fda024` · [未报告字段](#missing-0344b5ada9e4) |
+| <a id="v-4af28775236c"></a>cudaMemcpyPeerAsync(copy-engine)<br>peerDRAM-&gt;DRAM &#124; peer-DRAM(NVLink) &#124; copy(A-&gt;B) &#124; default；原格未给具体计时边界；measured；接近平稳吞吐 | bytes=1048576；dim=1D；格式=raw-bytes；访问模式=contiguous；执行单元=copy-engine(DMA) | bw_gbps=138.26 GB/s | `get c:nvlink_p2p/78500ea5` · [未报告字段](#missing-b2dd79220b99) |
+| <a id="v-1a86eba88220"></a>cudaMemcpyPeerAsync x2 (copy-engine)<br>peerDRAM&lt;-&gt;DRAM &#124; peer-DRAM(NVLink) &#124; bidir &#124; default；原格未给具体计时边界；measured | nstreams=2；dirs=2；bytes=16777216；dim=1D；格式=raw-bytes；访问模式=contiguous；执行单元=copy-engine(DMA) | bw_gbps=903.94 GB/s | `get c:nvlink_p2p/8527019d` · [未报告字段](#missing-b2dd79220b99) |
+| <a id="v-234da1a4f292"></a>st.global.cg(__stcg f4) · ["STG.E","STG.E.128.STRONG.GPU"]<br>reg-&gt;peerDRAM &#124; peer-DRAM(NVLink) &#124; store(peer write) &#124; default；原格未给具体计时边界；measured；接近平稳吞吐 | grid=592；block=256；bytes=134217728；dim=1D；vec=128-bit；格式=raw-bytes；访问模式=contiguous(streaming)；执行单元=LSU | txn_bytes=128 B；bw_gbps=684.45 GB/s | `get c:nvlink_p2p/8c2cdd6b` · [未报告字段](#missing-0344b5ada9e4) |
+| <a id="v-5c926191739f"></a>ld.global.cg(__ldcg f4) · ["LDG.E.128.STRONG.GPU"]<br>peerDRAM-&gt;reg &#124; peer-DRAM(NVLink) &#124; load(peer read) &#124; default；原格未给具体计时边界；measured；接近平稳吞吐 | grid=592；block=256；bytes=1048576；dim=1D；vec=128-bit；格式=raw-bytes；访问模式=contiguous(streaming)；执行单元=LSU | txn_bytes=128 B；bw_gbps=112.22 GB/s | `get c:nvlink_p2p/8f0f51af` · [未报告字段](#missing-0344b5ada9e4) |
+| <a id="v-31b9103628fd"></a>st.global.cg(__stcg f4) · ["STG.E","STG.E.128.STRONG.GPU"]<br>reg-&gt;peerDRAM &#124; peer-DRAM(NVLink) &#124; store(peer write) &#124; default；原格未给具体计时边界；measured；接近平稳吞吐 | grid=592；block=256；bytes=16777216；dim=1D；vec=128-bit；格式=raw-bytes；访问模式=contiguous(streaming)；执行单元=LSU | txn_bytes=128 B；bw_gbps=550.14 GB/s | `get c:nvlink_p2p/913ab0d3` · [未报告字段](#missing-0344b5ada9e4) |
+| <a id="v-44f77d9b2bd9"></a>cudaMemcpyPeerAsync x2 (copy-engine)<br>peerDRAM&lt;-&gt;DRAM &#124; peer-DRAM(NVLink) &#124; bidir &#124; default；原格未给具体计时边界；measured | nstreams=2；dirs=2；bytes=134217728；dim=1D；格式=raw-bytes；访问模式=contiguous；执行单元=copy-engine(DMA) | bw_gbps=1422.76 GB/s | `get c:nvlink_p2p/98bbba4f` · [未报告字段](#missing-b2dd79220b99) |
+| <a id="v-48b176d39a95"></a>cudaMemcpyPeerAsync x2 (copy-engine)<br>peerDRAM&lt;-&gt;DRAM &#124; peer-DRAM(NVLink) &#124; bidir &#124; default；原格未给具体计时边界；measured | nstreams=2；dirs=2；bytes=65536；dim=1D；格式=raw-bytes；访问模式=contiguous；执行单元=copy-engine(DMA) | bw_gbps=9.97 GB/s | `get c:nvlink_p2p/99904e4a` · [未报告字段](#missing-b2dd79220b99) |
+| <a id="v-7918d9c6b5f8"></a>cp.async.bulk.tensor.2d(TMA) · ["UTMALDG.2D"]<br>peerDRAM-&gt;SMEM &#124; peer-DRAM(NVLink) &#124; load &#124; default；原格未给具体计时边界；measured；单请求在途 · 受时延限制 | grid=1；block=128；in_flight=1；tile=128x128；tilebytes=65536；dim=2D；格式=fp32(4B)；访问模式=tile；执行单元=TMA(dedicated) | txn_bytes=65536 B；bw_gbps=30.24 GB/s | `get c:nvlink_p2p/a7903131` · [未报告字段](#missing-0344b5ada9e4) |
+| <a id="v-da7c101a4ff9"></a>cudaMemcpyPeerAsync(copy-engine)<br>peerDRAM-&gt;DRAM &#124; peer-DRAM(NVLink) &#124; copy(A-&gt;B) &#124; default；原格未给具体计时边界；measured；接近平稳吞吐 | bytes=268435456；dim=1D；格式=raw-bytes；访问模式=contiguous；执行单元=copy-engine(DMA) | bw_gbps=760.73 GB/s | `get c:nvlink_p2p/bc4116de` · [未报告字段](#missing-b2dd79220b99) |
+| <a id="v-8db94fba127a"></a>ld.global.cg(__ldcg f4) · ["LDG.E.128.STRONG.GPU"]<br>peerDRAM-&gt;reg &#124; peer-DRAM(NVLink) &#124; load(peer read) &#124; default；原格未给具体计时边界；measured；接近平稳吞吐 | grid=592；block=256；bytes=16777216；dim=1D；vec=128-bit；格式=raw-bytes；访问模式=contiguous(streaming)；执行单元=LSU | txn_bytes=128 B；bw_gbps=538.28 GB/s | `get c:nvlink_p2p/bfd73b5b` · [未报告字段](#missing-0344b5ada9e4) |
+| <a id="v-0bf92e74f793"></a>cudaMemcpyPeerAsync(copy-engine)<br>peerDRAM-&gt;DRAM &#124; peer-DRAM(NVLink) &#124; copy(A-&gt;B) &#124; default；原格未给具体计时边界；measured；固定开销 | bytes=65536；dim=1D；格式=raw-bytes；访问模式=contiguous；执行单元=copy-engine(DMA) | bw_gbps=10.56 GB/s | `get c:nvlink_p2p/c22fdb18` · [未报告字段](#missing-b2dd79220b99) |
+| <a id="v-4db0636d363e"></a>cudaMemcpyPeerAsync(copy-engine)<br>peerDRAM-&gt;DRAM(cross-NUMA) &#124; peer-DRAM(NVLink) &#124; copy &#124; default；原格未给具体计时边界；阻塞或无有效目标数；未取得跨 NUMA 设备 · 受阻；H2 cudaMemcpyPeerAsync(copy-engine), peerDRAM-&gt;DRAM(cross-NUMA), axes={}; nvbandwidth separate tool/run/paths, memcpy 512 MiB request / latency fixed 2 MiB · memcpy or latency by endpoint, direction, method | 格式=raw-bytes；访问模式=contiguous；执行单元=copy-engine(DMA) | 源格只有状态、执行旁证或探针返回量 | `get c:nvlink_p2p/c32fbd1d` · [未报告字段](#missing-d974b9c18ea6) |
+| <a id="v-97a0ca88b1cc"></a>ld.global.cg(__ldcg f4) · ["LDG.E.128.STRONG.GPU"]<br>peerDRAM-&gt;reg &#124; peer-DRAM(NVLink) &#124; load(peer read) &#124; default；原格未给具体计时边界；measured；接近平稳吞吐 | grid=592；block=256；bytes=134217728；dim=1D；vec=128-bit；格式=raw-bytes；访问模式=contiguous(streaming)；执行单元=LSU | txn_bytes=128 B；bw_gbps=697.77 GB/s | `get c:nvlink_p2p/eebfced7` · [未报告字段](#missing-0344b5ada9e4) |
+| <a id="v-3b63099bdd74"></a>st.global.cg(__stcg f4) · ["STG.E","STG.E.128.STRONG.GPU"]<br>reg-&gt;peerDRAM &#124; peer-DRAM(NVLink) &#124; store(peer write) &#124; default；原格未给具体计时边界；measured；接近平稳吞吐 | grid=592；block=256；bytes=1048576；dim=1D；vec=128-bit；格式=raw-bytes；访问模式=contiguous(streaming)；执行单元=LSU | txn_bytes=128 B；bw_gbps=134.3 GB/s | `get c:nvlink_p2p/f8f826f7` · [未报告字段](#missing-0344b5ada9e4) |
+
+## 执行旁证与缺项
+
+| 对应工况 | 状态 | 执行条件或原格未给的量 |
+| --- | --- | --- |
+| <a id="v-a4eba88d8f2b"></a>`get c:nvlink_p2p/105a39bd` · [未报告字段](#missing-0344b5ada9e4) | 核验 | provenance/clean_raw token per_call_ns=472.5 ns/call |
+| <a id="v-8735daca177e"></a>`get c:nvlink_p2p/1f82b46f` · [未报告字段](#missing-b2dd79220b99) | 核验 | provenance/clean_raw token GB_per_dir/s=743.34 GB/s per direction；provenance/clean_raw token GB_agg/s=1486.68 GB/s bidirectional aggregate |
+| <a id="v-7e7a7dfa58d6"></a>`get c:nvlink_p2p/464804bb` · [未报告字段](#missing-b2dd79220b99) | 核验 | provenance/clean_raw token GB_per_dir/s=67.84 GB/s per direction；provenance/clean_raw token GB_agg/s=135.69 GB/s bidirectional aggregate |
+| <a id="v-7d1a67449aa0"></a>`get c:nvlink_p2p/8527019d` · [未报告字段](#missing-b2dd79220b99) | 核验 | provenance/clean_raw token GB_per_dir/s=451.97 GB/s per direction；provenance/clean_raw token GB_agg/s=903.94 GB/s bidirectional aggregate |
+| <a id="v-3a508af5a893"></a>`get c:nvlink_p2p/98bbba4f` · [未报告字段](#missing-b2dd79220b99) | 核验 | provenance/clean_raw token GB_per_dir/s=711.38 GB/s per direction；provenance/clean_raw token GB_agg/s=1422.76 GB/s bidirectional aggregate |
+| <a id="v-7502925cba05"></a>`get c:nvlink_p2p/99904e4a` · [未报告字段](#missing-b2dd79220b99) | 核验 | provenance/clean_raw token GB_per_dir/s=4.98 GB/s per direction；provenance/clean_raw token GB_agg/s=9.97 GB/s bidirectional aggregate |
+| <a id="v-22338656142d"></a>`get c:nvlink_p2p/a7903131` · [未报告字段](#missing-0344b5ada9e4) | 核验 | provenance/clean_raw token per_call_ns=2167.5 ns/call |
+
+## 哪些字段在所选工况缺测
+
+| 受影响的操作 | 原格显式为空的字段 | 读法 |
+| --- | --- | --- |
+| <a id="missing-0344b5ada9e4"></a>cp.async.bulk.tensor.2d(TMA)、ld.global.cg(__ldcg f4)、st.global.cg(__stcg f4) | conflict、latency_cyc、occupancy_pct、sector_util_pct 均为 null | 适用于在本页回引此行的 10 个具体工况；其余测量按各工况的原键和计时窗读取。 |
+| <a id="missing-b2dd79220b99"></a>cudaMemcpyPeerAsync(copy-engine)、cudaMemcpyPeerAsync x2 (copy-engine) | conflict、latency_cyc、occupancy_pct、sector_util_pct、txn_bytes 均为 null | 适用于在本页回引此行的 11 个具体工况；其余测量按各工况的原键和计时窗读取。 |
+| <a id="missing-d974b9c18ea6"></a>cudaMemcpyPeerAsync(copy-engine) | bw_gbps、conflict、latency_cyc、occupancy_pct、sector_util_pct、txn_bytes 均为 null | 适用于在本页回引此行的 1 个具体工况；其余测量按各工况的原键和计时窗读取。 |

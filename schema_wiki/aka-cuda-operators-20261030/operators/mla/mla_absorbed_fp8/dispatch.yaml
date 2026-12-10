@@ -1,0 +1,69 @@
+designs:
+  root:
+    method: One tcgen05 CTA per item scans visible KV, accumulates hi/lo E4M3 probabilities and writes BF16 output and natural-log LSE
+    workload: v1 with HILO and one resolved split, including absent workspace or at least 148 query-head items
+  split_kv:
+    method: CTAs split KV, publish normalized FP16 partials and maximum/sum pairs, then a dimension-slab combine kernel produces O/LSE
+    workload: v1 HILO with a partial workspace and multiple splits under the default target of 1024 CTAs
+  simt:
+    method: One warp per query row and head uses scalar FP32 QK and online softmax with register accumulation across the whole visible KV range
+    workload: All Contract inputs on the v0 path, including forced v0 on supported tensor-core hardware
+changes:
+  probability_low_word:
+    type: parameter
+    baselines:
+      root: DESIGN.Tile_pipeline::MAIN.Storage.smem_p
+      split_kv: DESIGN.Tile_pipeline::ATTENTION.Storage.smem_p
+    workload: v1 with MLA_HILO=0
+    details: Switch to mla_attention_standard. Keep the allocated two-word layout and scale 64, omit the low word and reuse the high descriptor. Each of three PV chunks loses one MMA per 32 keys, reducing 12 products to 6 per tile and increasing probability quantization error. GraphKey includes hilo.
+  graph_fastcall:
+    type: local
+    baselines:
+      root: DESIGN.Work_schedule::Flow.Launch
+      split_kv: DESIGN.Work_schedule::Flow.Launch
+    workload: v1 repeated identity, eligible stream and graph cache
+    details:
+      - Record the full one- or two-launch sequence on a private nonblocking stream under a lock after warming attributes. Key nine tensor pointers, workspace words, geometry, split request, HILO, scales and stream. Replay rereads lengths/tables and recomputes device split geometry.
+      - Second same-key visit may capture. Sixteen LRU slots, 64 total captures and retained evicted executables bound reuse. Plain launch clears the active token/exec and C fastcall. Python and C fast paths require the current token and identities.
+  compile_controls:
+    type: parameter
+    baselines:
+      root: DESIGN.Tile_pipeline::MAIN
+      split_kv:
+        - DESIGN.Tile_pipeline::ATTENTION
+        - DESIGN.Tile_pipeline::COMBINE
+        - DESIGN.Work_schedule::ATTENTION
+    workload: Recompiled v1 kernels, with split and merge controls affecting split_kv only
+    details:
+      - Defaults PV_EARLY=2, EPI_STAGE=1, EPI_STAGE_MINROWS=32, SM_OWNFIRST=1, UNIFORM_BRANCH=1, PAD_FULL=1, LO_F16=1, SHIFT_HEAD=2, NTHREADS=256, EPI_BATCH=RSC_BATCH=1 and EX2_FTZ=1 refer to MLA_ macros.
+      - EPI_STAGE requires PART_FP16=1. NTHREADS must preserve NKG=32. UNIFORM_BRANCH chooses the first masked tile from the warp's first row. Zero makes all tiles use the masked specialization. The rescale vote is independent.
+      - SLOT_AHEAD and SLOT_ORDER exclude each other. MAX_EXCHANGE requires OWNFIRST=1, SKIP_PAD=0 and no MAX_TREE. Other inactive controls are KV_LIN, PROLOGUE_ORDER, EPI_SKIPWARP, TDR_SKIPWARP and WAIT_MODE. CARVEOUT defaults to -1.
+      - SPLIT_CAP=148, SPLIT_WAVECAP=1 and SPLIT_TRAFFIC_FP16=1 give the two-wave cap, 64-tile path floor and 9/32 traffic factor (9/64 with FP32 traffic). BALANCED_SPLITS=1, TPC_WALK=3, COMB_SPEC=COMB_PUBNS=1, both COMB_UNROLL values=4, COMB_CYCPF=COMB_NSHOIST=0.
+      - FORCE_UNMASKED can include invisible keys. PROBE bits suppress fences, drains, waits, barriers, prefetches, commits or stores, expose raw TMEM or assume identity pages. Those diagnostic builds can change outputs.
+  combine_slabs:
+    type: parameter
+    baselines:
+      split_kv:
+        - DESIGN.Work_schedule::COMBINE.Decomposition.Strategy
+        - DESIGN.Tile_pipeline::COMBINE.Storage.s_acc
+    workload: Multiple KV splits
+    details:
+      - Double slabs from 1 while slabs<16 and items*rows_cap*slabs<1776. (dims,split groups) runs (512,1),(256,2),(128,4),(64,8),(32,16). Each CTA still has 128 threads, four dims per owning thread. Multiple groups merge via s_acc.
+      - With 128 MiB and default target, fixed cases 0/1/6 imply d512, 5 implies d256 and 4/9 imply d32.
+  cta_target:
+    type: parameter
+    baselines:
+      split_kv: DESIGN.Work_schedule::ATTENTION.Mapping.Strategy
+    workload: v1 host split selection with a process-level MLA_TARGET_CTAS override
+    details: Only replace the CTA term. Noninteger defaults to 1024, nonpositive sends zero and uses 148. Values >=148 are equivalent under the split cap. Targets 1..147 can tighten the choice, subject to the path floor, grid/workspace hard caps and minimum of one.
+code_selects:
+  - details:
+      - Resolve implementation once. CC (10,0),(10,1),(10,3) or forced v1 enters tcgen05. Forced v0 or other automatic CC uses simt. v0 ignores HILO, target and workspace.
+      - For v1, missing/empty workspace or items>=148 gives one split. Otherwise reserve 1+items publication words at default settings and divide remaining words by rows_cap*(256+2)*items to get by_ws.
+      - Bound by ceil(2048/items), CTA target, floor((9/32)*max_seq_len/rows_cap), by_ws and 148. Apply floor(296/items) if positive and smaller, then raise to ceil(tiles_cap/64) and reapply grid/workspace/148. Clamp to at least one.
+      - One split runs direct even if nonempty workspace cannot fit one partial. More than one runs attention then combine_slabs. Per-item balanced_tpc may retire empty windows. Values are reread on graph replay.
+coverage:
+  - details:
+      - simt overlaps both structural v1 domains. A nondefault target producing multiple splits lies outside split_kv.when. Positive but inadequate workspace can run root's mechanism beyond its explicit range.
+      - MLA_PERSIST=1/2 would cyclically distribute items*splits over at most 148 CTAs. Dead work continues. Level 1 allocates TMEM per item, level 2 once per CTA. Default PERSIST=0 and fixed acceptance cover the nonpersistent path.
+      - SM103/148-SM v1 acceptance sampled ten fixed plus ten declared shapes at two seeds each. v0 has no GPU acceptance. The native comparator's 8 passed/6 unsupported concern its own domain. The environment does not record MLA flags or prove graph hits.

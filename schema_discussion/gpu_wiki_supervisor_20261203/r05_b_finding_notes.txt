@@ -1,0 +1,442 @@
+[atomics]
+全局 red 丢弃旧值，atom 返回旧值；SASS 分别为 REDG、ATOMG，共享内存用 ATOMS。
+f16x2、bf16x2、v2.f32 向量规约分别生成专门的单条 REDG。
+半精度 x2 原子加要求 .noftz；f32 及其 x2 默认 FTZ。
+FP32 双元素用 .v2.f32 向量操作数；半精度使用 x2 后缀。
+cta/gpu/sys 分别映射 STRONG.SM/GPU/SYS，受测 cluster 与 gpu 编码相同。
+地址可静态证明一致时，编译器能在 warp 内聚合整数加、位操作与 min/max，再单发全局规约。
+同地址整数加，静态统一地址 2966 µs、运行时统一地址 42821 µs。
+受测浮点加没有整数路径的 warp 聚合；竞争基准使用运行期地址。
+共享 f32 加编成 CAS 自旋，共享 32 位整数加编成原生 ATOMS.ADD。
+64 位全局整数加、极值及位操作有原生 REDG，交换及 CAS 有 ATOMG。
+全局 f64 原子加反汇编有 RN，未出现 f32 的 FTZ 修饰。
+全局标量 f16/bf16 的原子加走 CAS 循环，双元素形式有专用指令。
+共享 64 位整数加走 64 位 CAS 循环。
+两个变体集在 ptxas 13.0.48/13.2.51 的反汇编一致；12.9 未能以 sm_103a 为目标。
+低竞争时丢弃旧值的 red 比返回旧值的 atom 快 1.5–1.7 倍。
+高竞争下同址串行化，red 与 atom 实测相近。
+全部竞争同址时，f32 加耗时约为整数加的 2.4 倍。
+一百万次随机 f32 累加，相对误差约 1e-5，摊到更多槽位减小误差。
+浮点累加次序随调度变化，两次运行出现位级差异。
+半精度单槽 50 万次相加相对误差超过 0.6；top-2 每槽两次约 0.004。
+按元素，bf16x2 约为 f32 标量吞吐的 2 倍、f32x2 约 1.26 倍，标量 bf16 的 CAS 路径约慢 6.6 倍。
+f16x2/bf16x2 要求 4 B、f32x2 要求 8 B 自然对齐，偏移错误在执行时报告。
+f32 red 的 8192、65536 独立槽分别约 1048、1041 Gatom/s。
+全竞争与分散地址的吞吐比约 1:1595；联合表另一次竞争扫描约 876 倍，见 reconcile_report.md:49。
+同址浮点 red 的 L2 atomic ALU busy 为 0.18%，相邻分散地址为 34.8%，计数器显示累加在 L2 内完成。
+全局原子加把 scope 从 gpu 缩到 cta，竞争测量比约 1.00。
+先在共享内存归约再每 block 写一次，全局集中竞争基准提速 f32 28 倍、整数约 110 倍。
+两级归约的共享 CAS 使 f32 用时 1801 µs，整数约 6 µs。
+MoE top-2 相对误差，f32 scatter 与重排加约 3e-8、bf16x2 累加约 2e-3。
+T=4096、H=1024 的 top-2 scatter 四路径为 8.4–10.7 µs，最低为重排加。
+共享向全局的 cp.reduce.async.bulk 在该 scatter 比标量 f32 原子加快约 1.21 倍。
+双元素 bf16 scatter 相对 f32 标量快约 18%。
+共享 atom 约 48 cyc，全局 red 背靠背发射约 48 cyc；全局 atom 的 RMW 往返在两次测量间为 298–720 cyc。
+两次时钟条件下 relaxed/acquire/release/acq_rel 分别为 304/312/705/711 与 721/729/1493/1502 cyc。
+release 和 acq_rel 带外围 MEMBAR；相对 relaxed 约 2.07 倍，acquire 接近 relaxed。
+跨 block 发布与获取传递随机数据，4000 轮和复核 2000 轮均未见可见性违规。
+单卡中 relaxed.sys 与 relaxed.gpu 的时延近似。
+一百万线程竞争一个地址时软件 CAS 超过重试上限，观察到无声丢更新；每线程重试约 8400 次。
+全竞争检验，原子 f32 加相对误差约 1e-5，拆成普通读加写约 1.0。
+scatter 的错误索引和忽略权重分别使相对误差到 1.43、1.0，正确路径约 3e-8。
+[cache_control]
+L1/L2 预取、L2 evict_last 预取、丢弃与降级分别对应 CCTL 的 PF1/PF2/PML2/RML2/DML2。
+受测 discard 长度参数只接受 128 B。
+fractional policy 需要 eviction 修饰且仅接收一个 fraction；range 的次级优先级为 evict_unchanged、长度寄存器为 u32。
+applypriority 可设置 evict_normal 以降级缓存行。
+createpolicy 用 uniform ALU 打包 64 位描述符，常数 fraction 可折叠。
+带 L2 hint 的读写仍是 LDG/STG，策略在 descriptor；bulk prefetch 用 UBLKPF.L2。
+L1 evict_normal/last/first/unchanged/no_allocate 分别对应缺省、EL、EF、EU、NA 的 LDG。
+sm_100a 的 ptxas 12.8.93/13.2 对缓存操作编码一致；12.8 不接受 sm_103a。
+512 MB、单 warp、领先 32 次预取将 L2 sector hit 从 2.88% 提到 20.15%。
+128 次/线程的 L2 预取发射约 3090 cyc，128 KB 的 DRAM 取数约 17800 cyc。
+128 个 block 把并行计算从 0 加到 200000 次，预取的后继读加速由 1.74 倍升至 2.56 倍。
+单 warp 领先距离扫描每次读约 708 cyc，禁用预取约 534 cyc；共享 GPU 的命中率波动。
+128 KB 的逐访问 CCTL 与块 UBLKPF 发射分别约 3090、1533 cyc，后继读分别提速 1.74–2.56、1.47 倍。
+discard 对整条 128 B L2 行失效且不回写。
+脏写后立刻 discard 再读，约 99.9999% 不符；先以 512 MB 逐出再丢弃的对照通过。
+丢冷行使热数据 L2 hit 33.99%→58.18%，逐条 CCTL 让总耗时增至约 5–7 倍。
+fractional evict_last 配 cache_hint 后热读约 197K→85K cyc、DRAM 1.21→1.05 GB。
+range evict_last 的热读约 86K cyc，DRAM 1.05 GB。
+32 MB 热缓冲跨 6 次读，驻留少读回约 160 MB。
+host 持久化窗口 hitRatio=1 时热读 197K→133K cyc，DRAM 1.21→1.05 GB。
+把缓存行从 evict_last 降至 evict_normal 后复读约 95K cyc，维持优先级约 56K cyc。
+64×2 MB tile、MT=8，改变网格遍历次序使 3.10→1.55 ms，叠加驻留后 0.62 ms。
+该指针链 L1/L2 为约 206/296 cyc；cg/no_allocate 走 L2，保留与另一指针链的独立口径。
+同一线程对不同地址连续发 CCTL，每条 L2/L1 预取、discard、降级各约 106/107/133/123 cyc；range policy 227 cyc。
+24 个专家的 Zipf 样本中只保护热专家 5.23→3.78 ms，再对冷数据 discard 为 4.68 ms。
+均匀专家分布中使用热保护后 6.39→5.74 ms。
+倾斜样本把热权重标 evict_last、冷权重留常规替换，L1 hit 由 1.2% 升到 45.3%。
+512 个工作项中最热三个专家占 239；按 token 计数识别热集合。
+倾斜权重时 LRU 基线已约 75% L2 hit；约 30% 改善上限为作者估算。
+持久化上限约 79 MB，热集从 48 增至 110 MB，耗时 154K→646K cyc。
+越界 64 GB 的预取完成，同地址全局负载触发访问错误。
+无效 L2 policy 句柄测试未见结果差异或错误。
+设备查询报告 L2 126 MB、最大持久化 79 MB、最大 access policy window 128 MB（原单位）。
+64/128/256 B 的 L2 预取长度提示生成带 LTC 的负载；store 汇编拒绝相应修饰。
+[cp_async_legacy]
+.ca 的拷贝宽度可取 4、8、16 B。
+.cg 拷贝宽度为 16 B。
+目的地址空间为 shared；global 目的在汇编时失败。
+第四参数给出有效源字节，少于拷贝宽度时尾部填零。
+commit_group、wait_group、wait_all 以及两种 mbarrier arrive 形式均通过汇编。
+.ca 的三个宽度分别生成 LDGSTS.E、.64、.128；.cg16 带 BYPASS。
+给 16 B 形式传入有效长度后在 SASS 中出现 ZFILL。
+commit 推进 SB0 scoreboard，wait_group N 等待计数降至 N；wait_all 等至 0。
+.ca 和 .cg 的同宽指令差在 L1 BYPASS，group 数由 SB0 管理。
+全局到共享的 LDGSTS 不使用中间数据寄存器；同步拷贝的 LDG/STS 需要中间寄存器。
+2/3/4/6/8 个 stage 分别用 wait_group(STAGES−1) 均通过随机数据检查。
+重读时 .ca 的 L1 hit 为 96.88%，L2 读约 57.8K sector；.cg 约 1.23M sector，由 L2 命中。
+四种合法 ca/cg 宽度的逐字节填零对照全部正确。
+以全源数据作反例，四组分别约半数字节不符，能检测 zfill。
+默认 mbarrier arrive 自增期望到达数；预先计数的协议需配 .noinc，否则可能不翻相。
+同一 mbarrier 的 bytes 与 arrival 维度可分别等待 bulk 拷贝和 .noinc 的普通 cp.async。
+commit/wait 使用 SB0，跨 warp 或需统一 TMA 完成时可选共享内存中的 mbarrier。
+从 4096 随机索引抓取 3000 行，每行 512 B，结果校验通过。
+8192 token、8 个专家，每 token 512 B 的按专家重排校验通过。
+8 KB 单次传输 TMA 1321 cyc、cp.async 1813 cyc；两者描述符与对齐条件不同。
+cp.async 接 ldmatrix 再做 m16n8k16 mma.sync，128 个结果与 CPU 全部匹配。
+1 GiB、4 stages 的带宽，同步/ca/cg/TMA 分别为 3589/5666/5744/5476 GB/s。
+该探针用 2/3/4/6/8/12 stages 得到 3746/4709/5701/5777/5825/6953 GB/s；GPU3 复测未再现 st12 最优，见 reconcile_report.md:26–31；保留为原探针观测。
+NCU 的 LSU 指令占比 ca/cg 约 23%、TMA 约 3.7%，各自 DRAM 利用约 74%。
+非法宽度汇编拒绝；cg16 的目的未对齐会在运行时出错。
+128 KB、从末发 group 反向读的探针中，等待深度过大连续 200 次失败。
+mbarrier 期望到达数与实际到达数不匹配，try_wait 挂起。
+把有效长度 16 B 错报为 8 B 导致末 8 B 清零，共丢 2048 B。
+扩大窗口后省略 wait 的 200 次均失败，wait_all 加 CTA 同步的对照通过。
+小 tile 顺序读的 200 轮没有暴露竞态；该负例不足以验证同步安全性。
+sm_103a 汇编器接收集成 cp.async 到 CTA mbarrier 的 arrive 与 .noinc。
+[cp_async_bulk_tensor]
+此实例报告 148 SM、3996 MHz 内存时钟和 7680-bit 总线；作者折算理论约 7672 GB/s。
+CUDA 13.2 头文件的 Tiled 编码器 ABI，TensorMap 使用要求 64 B 对齐，TMA 适用 CC 9.0 起。
+CUDA 13.2 的映射枚举支持 BF16、整数及打包窄格式；FP8 传输按字节处理。
+13.2 的 swizzle 枚举含 128B 新 atom 变体；interleave、L2promotion 各有独立枚举。
+360 个汇编组合中 162 个通过，tile 支持 1–5D，gather4 限 2D，im2col 支持 3–5D。
+multicast::cluster 需要 shared::cluster 目的。
+合法的 rank/mode 可用两种 cta_group；group2 运行时依赖 cluster launch；cache_hint 另带 u64。
+Nd tensor 读对应 UTMALDG.ND，组、广播、gather4 和 im2col 有专门 SASS 修饰。
+tensor prefetch 对应 UTMAPF.L2.2D，bulk 等待对应 DEPBAR.LE。
+每条 Nd tensor load 对应一条 UTMALDG，描述符与坐标取自 uniform register。
+本探针构建需要显式 compute_103a/sm_103a 和 CUDA Driver 链接配置。
+2D 参数中 SMEM 目的与 mbar 地址为 u32，tensorMap 指针为 u64，坐标以内维在前。
+BF16 用枚举 9；FP8 以 UINT8 传输，打包 FP4 可用枚举 13；误作 FLOAT32 改变了字节步长。
+globalDim 和 boxDim 均内维在前；rank−1 项 globalStrides 以字节计。
+CUtensorMap 的描述符占 128 B。
+host encode 接受了错位地址，设备访问偏移 8 B 的 map 出现 misaligned address。
+按值传 __grid_constant__ 或传 64 B 对齐的 GMEM map 指针，两种路径均校验通过。
+为 4 个专家各编码 map，再按 tile_to_expert 选取，6 个随机 tile 校验正确。
+256 个 map 单独编码约 11 µs；逐一 H2D 约 1985 µs，集中编码并一次拷贝约 22 µs。
+swizzle 开启时内维 box 字节不能超过对应 swizzle 宽度。
+16 B chunk 在同一行内按 XOR 置换；SW128/SW64/SW32 的 key 分别为 row&7、(row>>1)&3、(row>>2)&1。
+TMA NONE/32/64/128B 与 MMA layout_type 匹配为 0/6/4/2，错误配对出现错值或非法访存。
+4 stages、64×128 box 的测量约 6.35 TB/s，16 KB 左右开始接近平台。
+该流水深度 1/2/3/4/6/8 时约为理论带宽的 53/74/81/82/81/80%。
+等 tile 的 SW128 与 NONE 分别约 76.5% 和 77.2% 带宽。
+边界外浮点元素可根据 OOB_FILL 枚举置零或 NaN；边界内值正确。
+行 stride 要求 16 B 整除，200–206 B 编码失败，208 B 通过。
+16 位多播 mask 以 cluster rank 为位索引，0x5 命中 rank 0、2。
+leader 发一次多播，每个目标 CTA 的相同 SMEM 偏移收到数据，各自先设置 expect_tx 并等待本地 barrier。
+两个具体多播对照均未省下可测 DRAM 字节；74 cluster 的两路径均读约 134.24 MB。cluster_bulk 的目标数折算另计。
+普通 multicast 可在 sm_90a 汇编；cta_group::2 要求相应 Blackwell 加速目标。
+Tensor 预取只送到 L2，无 mbar 完成操作数。
+256 MB 张量、clock64 发射至完成；冷读约 1630 cyc，提前至少 2000 cyc 预取后约 795 cyc。
+TMA global→shared 使用 mbarrier 的 complete_tx bytes；shared→global 使用 bulk_group 提交与等待。
+共用一个 barrier 的多个 TMA 以传入字节数之和设置 expect_tx。
+store 一侧的 wait_group N 等待剩余未完成 group 数不超过 N。
+同线程等待 mbar 完成即能读到 SMEM；该探针 L2 命中/冷 DRAM 单发约 795/1630 cyc。
+TMA 写后等 mbar 再 MMA，未另加 proxy fence 的普通和多播样本均通过。
+删除 mbar try_wait 后连续 5 次 8192 个结果全部错误。
+环形缓冲每槽按 (iter/STAGES)&1 翻相；2/3 stages 使用全局 iter&1 的测试挂起。
+独立生产/消费 warp 用每槽 full 和 empty 两种 barrier，2/3/4 stages 的 64 tile 测试均通过。
+4 stages 的 TMA/cp.async 带宽为峰值的 82.8/80.3%，SM 执行指令数分别 1.89M/12.8M。
+两种实现共享相同缓冲时均限 3 block/SM，TMA/cp.async 每线程寄存器为 19/32。
+工作集大于 L2 时 2D TMA 单读从发射至完成约 1100–1550 cyc，三个 box 宽度差异很小。
+把 BF16 误编码为 FLOAT32 的 map 编码成功，执行中越界。
+SW128 内维超过 128 B 编码失败；小于 128 B 的错误布局可静默放错 3837/4096 个值。
+expect_tx 报半数可能提前翻相，报两倍会一直等待。
+没有 cluster launch 的多播访问不存在 rank 会报错；全越界坐标的合法 tile 返回零。
+cuTensorMapEncodeTiled 拥有 Driver API 的头和链接依赖。
+sm_103a 汇编器接受 2D scatter4 的 shared→global bulk_group。
+sm_103a 接受 im2col_no_offs，不能与 .2d 搭配。
+[tcgen05_cp]
+SMEM→TMEM 搬运可复用 MMA 的 SMEM matrix descriptor。
+目的 taddr 为 32 位，按列寻址，形态分别指定组、形状、广播和可选窄格式。
+128x256b、INTER 的 word 下标为 (SBO/4)⌊r/8⌋+(LBO/4)⌊c/4⌋+4(r mod 8)+(c mod 4)。
+最小块 8 行×128 bit，每块 128 B；跨列块走 LBO、跨行组走 SBO。
+128x256b 逐行映到 128 datapath 行、每行 8 列，4 个种子正确。
+128x128b 的每个逻辑行写对应的 datapath 行，每行 4 列。
+4x256b 共 128 B，四行分别写 datapath 的 0/32/64/96 行。
+128 个 datapath 分成四组连续 32 行；单 warp 发射可触发组内广播。
+64x128b 的 02_13 模式把前半源行写 SP0/2、后半写 SP1/3。
+64x128b 的 01_23 模式把前半源行写 SP0/1、后半写 SP2/3。
+32x128b.warpx4 将同一 32 行送至四个 SP。
+warpx4 和 128x128b 的 bank read 为 67610 对 264218 次，支持广播复用一次源读取。
+6 位转换的目标字节低 6 位保留源值，高 2 位清零。
+4 位转换把原值左移 2 位放到字节的 bit[5:2]。
+每个 128 bit 源单元放 16 个 LE 紧包元素，6 位/4 位格式各有 32/64 填充位。
+窄格式转换保持有效位模式，测得操作是移动位，数值解释留给消费端。
+省略格式转换的随机数据逐位回读正确。
+cp 与 MMA 共同使用 64 位 descriptor；地址、LBO、SBO 分别用低 14、16–29、32–45 位编码。
+INTER 和 SW128/64/32 可以执行；SW128_BASE32B 对此 cp 在执行时出错。
+用匹配的源布局，SW32/SW128 的 cp 再 MMA 在多个种子上得到 8192/8192 个正确值。
+INTER 下 base_offset 取 0–7 的采样结果均正确。
+INTER 下 descriptor version 取 0–3 的采样结果均正确。
+descriptor 以 16 B 为单位记录 SMEM 起址，低四位不会保留。
+taddr 低位以 32-bit 列为单位，偏移 4/8 分别从第 4/8 列开始。
+受测 128-bit 形态的目的要求 4 列对齐。
+越分配界但在 512 列物理范围内可静默写入；越物理边界报访问错误。
+由一个选举出的 lane 发 cp，warp 使用统一目的地址。
+CTA group1 在本 CTA 内把 SMEM 拷至 TMEM。
+group2 由 leader 发射，两个 CTA 分别从自己的本地 SMEM 读入各自 TMEM。
+2-CTA 完成通知用组 2 的多播 commit，mask=3；缺少 follower 通知会挂起。
+group2 可叠加 02_13 广播，两 CTA 各自从本地源正确复制到对应两个 SP。
+修饰矩阵 120 组合有 36 合法；64x128b、32x128b 分别要求对应 warpx2/warpx4。
+各形态均用 UTCCP.T.S；形状、group2 以及窄格式在 SASS 修饰中区分。
+每条 PTX cp 生成一条 UTCCP；本探针 -O0/-O3 编码一致。
+异步 cp 用 tcgen05.commit 加 mbarrier 等待完成，200 次检查通过。
+同区 cp→ld 的四种同步变体均通过 200 次；跨线程完成另依赖显式通知。
+单条异步入队五种形状同为约 67.05 cyc/cp。
+单次从 cp 到 commit 通知的完成时延约 142–144 cyc。
+持续发射约 68.5 cyc/cp，此次受发射速率限制。
+单 warp 单 SM 的 128x256b、128x128b、4x256b 分别为 59.8/29.9/1.9 B/cyc。
+普通、6 位和 4 位格式单次完成均约 142 cyc。
+近似相同的 68 cyc 可搬 4 KB 或 128 B，两形态每周期有效字节相差约 32 倍。
+四路多播的 SMEM 读取量约为四份独立读的四分之一，参见同族 M012 的计数器。
+148 SM、每 SM 1/2/4 warp 的整卡值分别约 14.6/18.0/18.6 TB/s。
+同 SM 的 1/2/4 warp 共耗 4540/4688/8403 cyc，两 warp 可并发。
+两 warp 的 issue-bound 工况，加并行 cp、ld、MMA 或 bulk 后目标 cp 约 74.26 cyc，单独约 74.20。
+重叠目的的两个 cp 测试中连续 100 次只看到一个写者的结果，未见逐单元撕裂。
+128x256b 将 A 送 TMEM 后作 K-major MMA，五种子 8192/8192 与 SMEM 控制一致。
+未分配但物理合法的目的地址未触发所有权错误。
+越界的 SMEM 源 descriptor 触发非法访问。
+64x128b 缺少 warpx2 或 128x256b 误加广播都会在汇编阶段拒绝。
+格式修饰限成对使用 b8x16 与 b6x16_p32/b4x16_p64。
+把任意位模式标成 6 位格式仍完成搬运，数值问题在 MMA 使用时体现。
+group2 宿主启动需要 cluster；warpx4 指 datapath 广播，单 warp 也能发射。
+修饰错误由汇编检查，SMEM/物理越界和错位可在执行报错，分配所有权和浮点内容缺少检查。
+同一 kernel 混用 group1 与 group2 cp，ptxas 拒绝编译。
+32x128b.warpx4 可一次搬入并复制 block-scale 的 SF，dp=x%32、word_col=x/32、byte=K-block。
+32 行×16 B 的 SF 表使用 LBO=16、SBO=128、INTER；端到端 MXF4 检查 16384/16384。
+8 行 CuTe 描述符的 SBO=0 使后 24 行别名到前 8 行，不能直接供 32 行 SF 搬运。
+相同的 SF 值会遮蔽 SBO 错误；用非均匀 SF、单选举线程及每 stage 独立 barrier 检验。
+[tcgen05_ld]
+TMEM 读编为 LDTM；16x32bx2 形态拆两条，其余测试形态单条。
+16x32bx2 的两条 LDTM 分别服务前后半 warp，第二条使用半区偏移。
+32x32b 用基本 LDTM，16x64/128/256b 用对应 datapath 宽度修饰。
+.xN 选择宽度，pack 添加 PACK16BIT，带规约的读用 LDTM.STAT。
+半区立即数 16 在 SASS 地址中体现为 +0x10，单位是列。
+-O0 和 -O3 的 LDTM 形态及条数一致。
+将 PTX 版本降至 8.8 后，对照 ptxas 12.9 和 13.2 的相关 LDTM 编码一致。
+32x32b 中线程 L 的第 b 个寄存器来自行 L、列 base+b。
+16x64b 行为 (L>>2)+8*(L&1)，列为 base+2b+((L>>1)&1)。
+16x128b 的寄存器 2b+h 取行 (L>>2)+8h、列 base+4b+(L&3)。
+16x256b 的寄存器 4b+2h+e 取行 (L>>2)+8h、列 base+8b+2*(L&3)+e。
+16x32bx2 取行 L&15、列 base+off*(L>>4)+b。
+形状里的 16 指 TMEM 行数，执行 .sync 的 warp 仍有 32 个线程。
+半区立即数的单位为列，1/4/64 偏移分别取对应列。
+寄存器数随形状分别为 num、2num、4num，合法最大 num 因此为 128、64、32。
+每线程结果向量最多 128 个寄存器，256 个的组合汇编失败。
+每个 num 块占 W=shape_bits/32 个连续列；先排块，再排半区与列对。
+所有合法形状/num 均可带 pack::16b，结果寄存器数维持不变。
+pack::16b 将两相邻列的低半字并入一个寄存器，覆盖列数加倍。
+偶数列低 16 位放结果低半，奇数列低 16 位放结果高半。
+PTX 8.8 的 ld.red 限 32x32b 或 16x32bx2，且 num 至少为 x2。
+ld.red 对每个 lane 自身的 num 列取极值，同时返回原读向量。
+规约输出寄存器的预置值不影响结果。
+受测 u32/s32/f32 极值正确，f32 的 abs 在归约前应用，NaN 修饰控制传播。
+带 red 的 xN 要求目的访问列按 num 对齐；普通 ld 未见同样约束。
+16x32bx2.red 的两半各自在自己的列区间内归约。
+taddr 为 32 位，高 16 位表示 lane 基址、低 16 位表示列。
+行基址加 16 时运行报告错位，加 32/64 可用；每线程映射还依赖 lane ID。
+warp w 默认访问 32w 至 32w+31 行，各 warp 可以传同一 alloc 基址。
+逐 lane 提供不同列时观测到全 warp 取 lane 0 的列，无运行错误。
+分配内未写列读到零；越分配界可静默读到其他内容。
+b32 的 st→ld 随机往返保持全部 32 位。
+没有 wait::ld 时寄存器真依赖的消费指令仍等到 LDTM 产出。
+多次读之间省略逐条 wait，受测列循环与一次 x32 均正确。
+同线程 ld→st 无 wait 的 3 个种子均读到旧值，PTX 顺序保证仍需独立判断。
+同线程 st→ld 无 wait 的 3 个种子均看到新值，这只是该测试的观测。
+读出的值选择 MMA A 描述符，省略 wait::ld 的三个种子仍有 2048/2048 个结果正确。
+小 K=16 的 MMA→ld 对照中有无 after_thread_sync 均读对；时序样本不足以推广。
+wait::ld 等待该执行线程此前发出的全部 ld，.sync 需要 warp 参与。
+没有先行操作时 wait::ld 和 wait::st 都可返回。
+读和写分开追踪，wait::ld 与 wait::st 不能互换。
+另一 warp 并发执行 400 条 ld 时，本 warp 的 wait::ld 仍为约 7 cyc。
+commit 追踪 MMA/cp/shift，ld/st 的完成分别由 wait::ld/st 处理。
+32x32b 的依赖链含 wait::ld，x1/2/4/8/16/32/64/128 为 38/38/39/41/45/53/69/101 cyc。
+每线程同为 128 个寄存器时，32x32b.x128 为 101 cyc，16x256b.x32 为 293 cyc。
+64 次 burst 末尾一次 wait，32x32b 的 x8/16/32/64/128 为 4.7/14/22/38/80 cyc/load。
+以 38 cyc 延迟除约 3.6 cyc 发射间隔推估可在途约 10 条读。
+首批约 16–32 条较慢，正式矩阵使用预热后结果。
+依赖读含 wait 约 36.9 cyc；写含 wait 的差分值约 15.4 cyc。
+32x32b.x8 的 pack 对无 pack，吞吐为 8.2 对 4.7 cyc/load、时延为 45 对 41 cyc。
+32x32b.x8 的读内归约对普通读增加约 0.2 cyc。
+1/2/4 warp 各做 256 条 32x32b.x8 时每 warp 均约 1180 cyc。
+与 MMA 并行时 TMEM 读 2.07 cyc/load，空闲及整数自旋对照为 4.54。
+与 cp 并行时读仍约 4.54 cyc/load，cp 的工作窗口覆盖读 burst。
+clock64 与 CUDA event 对照得到约 2.03 GHz。
+4 warp 读约 888 B/cyc/SM，按该时钟约 1.80 TB/s/SM、148 SM 折算约 267 TB/s。
+形状与 num 不属于允许矩阵时 ptxas 拒绝。
+只分配 32 列却读取列 200，可静默返回零或其他数据。
+未调用 alloc 且以 taddr=0 发 ld 的这次测试读到零。
+对已 dealloc 区域再发 ld 的测试超时。
+只有半个 warp 走到 .aligned 的 ld，测试挂起。
+另半 warp 已退出时该样本返回错误的列数据，未出现前一种挂起。
+M=64 的 layout F 结果，32x32b 读出前 16 个 lane 有效、后 16 个为零。
+ld 的 .cta_group::1 修饰在汇编时报错，只能直接读本 CTA 的 TMEM。
+每 SM 共 512 列 TMEM，同驻留 CTA 以各自的 alloc 分配。
+[tcgen05_shift]
+合法形式为 .cta_group::1/2.down，组和方向都是必需项。
+测试汇编器拒绝 up/left/right/down2 和 group0/group4。
+移位量固定，立即数、额外寄存器及扩展量修饰均被拒绝。
+shift 不接受 .sync.aligned。
+两组分别生成 UTCSHIFT.DOWN 和 UTCSHIFT.2CTA.DOWN，以 uniform register 传地址。
+每个发射线程执行一次 shift；需要只移一行时由单线程发出。
+数据沿行移动，执行后行 m 获得原行 m+1。
+每条移位一次、一行，无法在一条指令里指定更大距离。
+在 taddr.column 起的 8 列（32 B）窗口内生效。
+128 个 datapath 分成 4 组，每 32 行独立移位。
+每组最低行的旧值移出后丢弃，无环绕。
+每组最高行在空出的位置保留旧值。
+窗口外 120 列对照未变，证据支持局部移动。
+源和目的共用同一窗口，原地执行。
+宽度固定为 8 列，在整个 128 行上生效；lane 地址未改变范围。
+列基址须 4 对齐、lane 基址须 32 对齐，违规在运行时报错。
+窗口越分配界可影响相邻物理列，越 512 列物理边界会报错。
+单线程连续 N=1–32 次时，各行从原行 min(组内行+N,31) 取值。
+k 个发射 lane 会产生 k 行的实际位移。
+组内有效位移上限 31，再多发各行仍取最高行值。
+每次每组丢弃一行且无补零。
+受测 ISA 没有逆向移位，丢弃的数据无法由重复 down 恢复。
+shift 是异步操作，属于 commit 追踪的操作。
+同 cta_group 的 cp→mma→shift→mma 仅在结尾提交，也得到 16384/16384 正确。
+随后用 ld 读移位结果时，用相应 group 的 commit 与 mbarrier 等待。
+以 wait::st 替代 shift 的完成跟踪，在夹着异步 MMA 的用例中挂起。
+commit 向 mbarrier 报告对应 shift 完成。
+原子性测试未观察到半幅移位的中间态。
+group1 只更改本 CTA 的 TMEM。
+group2 由 leader 单线程发射，两个 CTA 各 124/124 个应移动行正确。
+group2 在两个 CTA 各自的 TMEM 内移位，未跨 CTA 传数据。
+group2 需要成对 CTA 的 cluster 启动；不满足时测试虽未崩溃但数据不可用。
+卷积式 MMA→滑动 A→累加 MMA 的数值链通过。
+MMA 的 .ashift 在读取 A 后执行同样的组内下移，最高行保留旧值。
+同一更新既用 .ashift 又显式 shift 会移动两次。
+填好 B collector 后移位独立窗口，读取缓存 B 的 MMA 仍有 8192/8192 正确。
+单发约 46 cyc；含 commit+mbarrier 的完成约 145–172 cyc，其中通知往返约 126 cyc。
+持续发射约 67 cyc/shift，移动多行所需时间随发射次数增长。
+同次比较 128x256b cp 和 shift 单发完成 171/145 cyc，持续间隔均约 67–68 cyc。
+分配满 512 列仍原地移位正确，未另外分配 scratch。
+并发移位下另一 warp 的 ld 发射窗口 1433 对 1434 cyc；等待未提交 shift 的测试可能挂起。
+未分配或释放后再 shift 的所测情形静默返回。
+[tcgen05_st]
+TMEM 写对应 STTM，受测基本编码为 0x79ed。
+同族 M001 的 STTM 助记符由另一 finding 重述。
+wait::st 编为 FENCE.VIEW.ASYNC.T；单独 st 后编译器没有隐式 wait。
+写的半字展开用 unpack::16b，生成 EXPAND16BIT；pack::16b 在写上被拒。
+32x32b 用基础 STTM，16x64/128/256b 对应各 datapath 宽度，xN 另给寄存器组数。
+16x32bx2 拆前后半 warp 两次 STTM，第二次地址有半区列偏移。
+16x32bx2 的写按 taddr、半区立即数、源寄存器顺序排列。
+写和读共享形状×num 上限，每线程最多 128 个寄存器。
+st 使用 .b32、.sync.aligned；不接受 red 或 cta_group，展开用 unpack::16b。
+形状要求与寄存器数量不等时汇编报错。
+ptxas 12.9/13.0/13.2 的 STTM 与等待编码一致；13.2 的 O0/O3 对照亦一致。
+对同形状，写入单元按与 ld 相同的线程、寄存器到行列公式定位，见读族 M008–M012。
+37 个合法普通组合用两个随机种子写回再读，全数通过。
+unpack::16b 将源高低半字分别写入相邻两列的低半字，各列高半清零。
+写 unpack 后用读 pack 回收，在两种形状和三个种子上位级相同。
+16x32bx2 避免两半覆盖需要 off≥num，unpack 时需 off≥2num。
+故意用等寄存器数的其他形状读回出现 96–254 个错误，配对形状全部正确。
+每 lane 的寄存器数按形状为 num、2num 或 4num，上限 128。
+STTM 异步返回，完工由 wait::st 追踪。
+没有先行写的 warp 等待约 11 cyc；另一 warp 连发 400 条写时相同。
+同线程写后直接读，3 个种子有无 wait 均看到新值，范围限本次观测。
+同线程读后覆盖，无 wait::ld 仍读得旧值、末读新值；协议仍以规定的 wait 为准。
+将 A 用 32x32b 写 TMEM，3 个种子的 MMA 结果均 8192/8192 且最大误差零。
+K-major BF16 A 的列 c 以一对半字容纳 A[m,2c] 与 A[m,2c+1]。
+128×16 BF16 A 共 4096 B，四 warp 并行各写 x8；按该持续间隔约 1024 B/cyc。
+128 列的单次分配内，A 占 [0,8)，D 位于列 64，两者正确共存。
+MMA 后读回、做 scale+bias、写回、wait::st、再累加 MMA，3 个种子全对。
+同区域按顺序多次 st，再 wait::st 后观察到最后一次写入。
+32x32b.x1/x8/x32 写加 wait 的依赖完成分别约 12/15/27 cyc。
+256 条写末尾一次 wait，x1/x8/x32 的持续间隔约 2/4/16 cyc/st。
+写的时延及发射开销随总寄存器数和数据量而变。
+256 次 x8 写基线 4.04 cyc/st，同时读 400 次时为 4.18，整数自旋对照 4.04。
+与 64 或 256 个 MMA 并行时均约 4.05 cyc/st，基线 4.04。
+分配 32 列但写列 200、500 可静默完成。
+写列 1000、5000 越出物理 TMEM，会在执行时报非法访问。
+没有 alloc 且以 taddr=0 写入时未报告错误。
+用 16x64b 写后改按 32x32b 读，仅 1/64 正确；同形状读回为 64/64。
+写后无 wait 即交 MMA 读取属竞态，小样本通过未建立顺序保证。
+释放 TMEM 后再写的用例超时。
+只有 16/32 lane 执行 .sync.aligned 写入的用例挂起。
+[tma_gather_scatter]
+gather4 读限 2D，以 CTA 或 cluster 的 shared 为目的，使用完成字节通知。
+x0 给各行共同的首列、另四坐标分别给行号，SMEM 输出为紧密排列的四行。
+TensorMap box={列数,1}，内维至多 256 个元素，expect_tx=4×列数×元素字节。
+box 第二维大于 1 可通过 host encode，在设备发 gather4 出现 illegal instruction。
+x0×elem_bytes 必须 16 B 对齐，BF16 首列为 8 的倍数时测试通过。
+五种 box 宽度各 20 次随机对齐 gather 全部通过，旋转参考行顺序全部不符。
+线性 bulk reduce 不用 TensorMap，从 CTA shared 写到 global，大小为 16 B 整数倍。
+tensor reduce 的目的和坐标由 TensorMap 指定，支持测试的 1D/2D/3D add。
+线性 bulk 按方向区分 global→shared 的 mbarrier 与 shared→global 的 bulk_group，亦支持 cluster shared。
+全局 reduce 的算术/极值/位操作分别有可用类型集合，inc/dec 限 u32。
+gather4 对应 UTMALDG.2D.GATHER4，线性 reduce 对应 UBLKRED.G.S 的操作和类型修饰。
+f32 加回读正确，bf16.noftz 对照匹配先高精度相加再舍入一次的参考。
+22 个操作/类型组合各 4096 随机输入与 host 参考比对。
+512 CTA 对同一地址并发整数 bulk.add，和与参考一致。
+8192 token、D=512 的 top-2 合并用原子加，最大误差约 8.9e-7。
+512 MB 大于 L2 的独立 tile，普通写 3120 GB/s；RMW 按两倍流量计 4515 GB/s，耗时为普通写的 1.38 倍。
+gather4 的 SW128 与普通 TMA tile 的行内 XOR 置换相同。
+256 MB 随机行中 gather4 与间接全局读取均约读 269 MB DRAM，L2 sector 数相近。
+线性 bulk 的对齐字节范围在 load 与 store 之间往返，检查无差异。
+256 MB 流式搬运，线性 bulk 的 16/32 KB tile 为 3732/3966 GB/s。
+cluster 内 rank0→rank1 的 SMEM bulk 写，目标先设置本地 mbarrier 后校验正确。
+3D im2col 每次装入一个卷积 tap，用 u16 偏移移动像素窗口。
+im2col 针对空间滑窗；按任意 token 索引的 MoE 数据流对应 gather。
+gather4 和线性 load 在目的 SMEM 的 mbarrier 上计字节，向 global 的 reduce/store 走 bulk_group。
+store 和 reduce 测试用 wait_group 深度 0/1/2/4 均通过。
+reduce 提交、wait_group<0> 后，同线程读回在有无额外 proxy fence 两种配置均正确。
+T=4096、D=H=64、8 专家 top-2 的 gather4→GEMM→bulk.add 共 262144 个值，最大误差 2.3e-5。
+256 MB 冷数据、每行 512 B，四条随机行的单次 gather4 中位数 2375 cyc，对照连续四行为 971。
+4 stages 持续搬运下，顺序/随机/同一行分别为 1925/1967/1921 GB/s。
+越界 BF16 行按 OOB fill 置零或 NaN，区间内随机数据正确。
+不合规位/算术操作数类型在汇编阶段拒绝；f16/bf16 加还要求 .noftz。
+bf16 累加 fan-in 2/8/64/512 的误差约 0.004/0.036/0.24/2.18，f32 低于 2e-6。
+该探针报告其测试写法在 sm_90a 被拒；gather4/scatter4 的 PTX 版本要求至少 8.6。通用 bulk 指令仍按具体变体核对。
+[vectorized_ldst]
+SASS 负载/存储宽度由向量总位数决定，8–256 位对应不同 LDG/STG 宽度修饰。
+v4.b32、v2.b64、标量 b128 均生成 128-bit LDG；测试中 b128 不能再向量化。
+v4.b64 和 v8.b32 在 Blackwell 可各生成一条 256-bit 访存指令。
+sm_103a 的 ptxas 13.2 在 v8.b16 用例异常退出。
+256-bit LDG 默认 ENL2，evict_first 变为 EFL2；128-bit 形态没有对应字段。
+该种直接写入指令的 L2 eviction 修饰要求 v8.b32 或 v4.b64。
+.ca/.cg/.cs/.lu/.cv 的读各有 SASS 对应；.cg 表现 GPU 作用域并绕过 L1。
+L1 normal/last/first/unchanged/no_allocate 分别为普通/EL/EF/EU/NA。
+load 接受 L2 预取尺寸 64/128/256 B；store 拒绝该尺寸，wt 与 L1 evict_first 也不兼容。
+原探针以 ptxas 13.0 和 13.2 对照 24 个指令编码一致；旧工具目标支持另查。
+连续 512 MB，1184 block×256 线程，32/64/128-bit 分别 4001/5682/5909 GB/s。
+32-bit 的 4.19M 次负载受 LSU 发射约束，128-bit 的 DRAM 利用约 80.7%；7.3 TB/s 为该比例的反推。
+真正 256-bit 单指令在 148 block 为 3621 GB/s，对照 128-bit 2208；4736 block 的对照为 6450/6320。
+此组同配置比较中，256-bit 在并发线程较少时获益较大；具体扫表另见 M017。
+128-bit 的自然对齐是 16 B，偏移 1/2/4/8/12 B 均在执行时失败。
+256-bit 要求 32 B 对齐，偏移 16 B 在该形态失败。
+线程规模 148→4736 block 的独立扫描，v1/v4/v8 从 655/2207/3587 增至 3934/6314/6266 GB/s。
+标量负载约饱和在 3900–4000 GB/s，148 block 时 256-bit 对标量约 5.5 倍。
+显式 __ldg 或 const 加 restrict 可产生 LDG.E.CONSTANT，仅 const 的测试生成普通 LDG。
+.nc 和普通读实测 955.5/954.8 GB/s，L1 hit 都是 87.83%；未测到独立纹理回写流量。
+64 KB 复用 64 次、148 block 时 .ca/默认/.cs 约 0.048 ms，.cg 约 0.186 ms。
+512 MB 流式写各缓存操作约 2335 GB/s，L1 hit 为 0%。
+单次访问本样本各种策略均 0.009 ms；高复用 .cg/.lu 用时约为常规策略的 3.9 倍。
+16384×4096 的逐行 gather，v4 顺序/随机 token 为 6297/6174 GB/s，两者 sector 利用 98.65%。
+1600 万元素逐 lane 随机索引使顺序的 3349 GB/s 和 100% sector 利用降至 1625 GB/s 和 22.2%。
+无复用 v4 gather 存寄存器/SMEM 的随机行结果为 6174/6185 GB/s。
+随机双射 v4 scatter 校验通过，带宽 6303 GB/s。
+top-k 合并每个输出 token 一个 block 做 gather-reduce 为 6428 GB/s；按行原子加 2320 GB/s。
+单 warp 指针链≤128 KB 约 38–39 cyc/load，4–64 MB 约 296–382，256 MB 约 670；保留其独立探针口径。
+v4 经寄存器再写 SMEM 为 6205 GB/s；16 B cp.async.cg 为 6194 GB/s。
+向量存取周围可使用已汇编的 L1/L2 预取、丢弃与策略类指令。
+T=16384、H=4096、top4 的 v4 gather 用时 0.085 ms，unpermute gather-reduce 0.208 ms。
+本 MoE hidden=4096 的连续行读取，作者将 v4 作为优选宽度；需结合具体网格规模。
+128-bit 未对齐和 gather/scatter 越界分别在运行时报对齐与非法内存错误。
+把 fp16 字节读成 float 未触发错误，示例为 −0.0423 对正确值 15.8642。
+纯读缓存策略在该用例无数值差异；跨 kernel 的 __ldg 检验 1048576 项均无 stale，同一 kernel 写后用 __ldg 再读同址在规范中未定义。

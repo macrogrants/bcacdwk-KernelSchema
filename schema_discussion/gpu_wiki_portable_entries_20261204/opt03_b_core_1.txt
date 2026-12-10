@@ -1,0 +1,136 @@
+40001
+B300 SXM6 AC 的 4096³ BF16 persistent-2CTA 热启动中，累加同一 action 的 DRAM 读 43,549,696 B、写 67,417,088 B，再除以 84,864 ns，得 **1,307.584 GB/s**。用十进制时 B/ns 的数值就是 GB/s。输入是热的，逻辑 A/B/C 大小或 TMA 请求量都不能代替设备实际 DRAM 字节。
+用 Nsight Compute 的 range、action、kernel 名与 grid 确认这次启动。取 `dram__bytes_read.sum`、`dram__bytes_write.sum`、`gpu__time_duration.sum` 的 raw 值和单位。若显示为 µs，先乘 1000。相同函数名的另一次采集可以另起一行。
+40002
+L20D（CC 10.3），Nsight Compute 2025.4.1.0 的历史窗口共 20 项算子 × 10 个 case × 5 次 capture，计 **1,000 窗、1,900 次 launch**，其中 505 窗各有一次启动，495 窗含多次。对自己的记录先锁定同设备、同输入、同 range 的一次 capture，保留其完整有序 launch 清单。每个窗内将所有单次 duration 的 ns 相加再除以 1000，最后取该 case 五个窗总时长的中位数。
+例如五窗分别含 (1000,2500)、(4000)、(1000)、(2000,1000)、(5000) ns，总计为 3.5、4、1、3、5 µs，中位 3.5 µs。这组人工数检查算法。历史集合只有下面的窗口结构可公开核对，无法由 launch 数恢复各窗的字节、运行时长或逐 PC 位置。
+40003
+收集前决定能否将一次 kernel 独立重放。kernel replay 由工具保存和按需恢复相关内存，多轮 collection 对同一启动取计数；application replay 重新运行程序，匹配各轮同一确定性工作；range replay 捕获后重放选中的一段 CUDA 调用，内部多次依赖启动共同构成范围。需要通信对端或跨 kernel 交换状态的负载要保留这些依赖。
+先用单一输入和 stream 固定工作，再记录 NVTX 名、上下文、stream、kernel 全名与该输入的 ordinal。用 `ncu --import my.ncu-rep --page raw --csv --units base` 导出自己的报告；首行定字段，单位行定 ns/µs/B，区分 range 与 launch。收集时记下 cache-control 与 clock-control，相同二进制亦可测出不同冷热窗口。
+40004
+SM 吞吐 20%、综合 memory 吞吐 40% 时，store bytes/sector=15 给 D-medium，等于 16 给后备 _mem-medium。判定 D 使用严格小于 16；只有 C、D、E、H 命中才抑制 _mem。long scoreboard=2.5 且 DRAM read=40% 时 M-medium 与 _mem-medium 同时成立。阈值描述此版分类器；定位根因还需要实际访问、字节、相依性与时窗。
+单个 action 的原始指标按完整名字传入。atom sectors、red sectors、local loads、local stores 缺失时按 0，其余缺失要保留。34 份 B300 报告只有 SM 数、grid、寄存器、waves/SM、理论 warp occupancy 五类输入，重算为 A-high 六份、K-medium 三份、没有标签二十五份。
+40005
+B300 的 campaign 1、两级且 16 KiB 在途的 LDGSTS 启动读取 **17,226,318,080 B**、写入 **5,102,848 B**，耗时 **5,534,048 ns**，物理 DRAM 带宽 3,113.710 GB/s。每次报告分开计算 (读 B＋写 B)/GPU ns。比较 TMA 时固定 stages、在途字节和参与 CTA；event 的有效带宽使用算法有用字节，分子另计。
+三轮 copy 都用 148 CTA、128 线程/CTA、kernel replay，时钟与缓存控制均为 none。UMMA 的 issue 间隔、等待所有 MMA 完成的时钟窗口及整个 kernel 的 duration 度量不同事件。
+40006
+理论驻留按各资源独立截断，取最紧的块数上界并校核分配粒度。B300 的两个 FlashKDA 实例同为 256 线程、8,192 B 静态 shared、0 B 动态 shared；每线程 128/40 个寄存器时，occupancy API 给 2/6 CTA/SM，与 65,536 个 32 位寄存器的粗算一致。活跃 warp 仍要从该次启动的时间序列或 action 计数判断。
+计数后缀 sum、avg、min、max 聚合不同实例。pct_of_peak_sustained_active 以有活动的周期作分母，elapsed 含整个窗口。读 `gpu__time_duration.sum` 和字节必须选同一 action，SM 周期也要保留其 clock domain。
+40007
+先看这项 metric 自己的实例数和 correlation ID 类型。一个 launch ID 恰好是能反汇编的整数，不会产生逐 PC 样本。B300 LDGSTS 的整核 DRAM 读、写、耗时没有 IDs，`launch__registers_per_thread` 的 (0,32) 描述 launch 0 使用的 32 regs/thread。
+在同一个 range/action 里，绝对 PC 0x100055df970 的 SASS 为 LDGSTS.E.BYPASS.128，对应 cp.async.cg.shared.global 的 16 B 复制和 ldgsts.cu 第 20 行。该报告缺 long-scoreboard PC 采样。若自己的采样 metric 有逐 PC IDs，按它的 (id,value) 对连接，重复 PC 的独立计数求和；采样率或已经归一的指标需按其分母合并。
+40008
+H100 PCIe / CC 9.0 的一次 attention 采集使用 NCU 2025.1.1.0，导入工具为 2025.4.1.0。raw 中缺 `dram__bytes.sum`、`dram__bytes_read.sum`、`dram__bytes_write.sum` 与 achieved active warp 的计数，无法用这个窗算 DRAM 字节率或实得占用。已有 duration 仍可作单次 launch 的时长。
+H100 SXM 的独立 Hadamard 对照用 BF16、M=16,384、N=32,768、1 CTA/SM。EPT=32/64 配 1,024/512 线程，作者测得有效 2,512/2,102 GB/s；两组使用相同逻辑字节计算，无法补出 PCIe 记录缺失的四项。
+40009
+CycleScope 在 B300 SXM6 AC 上取 `sm__cycles_active.max`。每次读各 SM 至少一个 warp 活动的周期数，再取各 SM 的最大，三个独立重复给 min/median/max。套件环境为 nvcc 13.2.78、驱动 580.159.03、NCU 2026.1.1.0 build 37634170，cache-control all、clock-control none。每案有 SM 时钟 kHz；忙 SM 的 active cycles 不能直接充作 kernel 全程或除以 SM 数。
+七套共 500 个有参考计数的 case。先按 suite、case 与输入参数匹配，再查 ordinal、grid/block/cluster。形状字段 SQ/SK 分别代表查询/键序列长度，decode 的短 SQ 和长 SK 不应折成方阵。原逐案 Session 未提供，表可回答所列窗口和测值；跨 trace 地址或动态指令归因须由自己的报告确定。
+40010
+cuBLASLt 的 BLF-BATCHED-C00 用 BF16 512³、batch 64、NN、beta=0、无 epilogue。ordinal 3 的 grid 512×1×1、block 256×1×1、cluster 4×1×1，active.max 中位 31,100（30,772–31,632）周期，时钟 1,930,021 kHz。切换 beta=1 会读旧 C，bias/GELU 或布局改动后须查另一行。此套使用默认启发式返回的首项。
+40011
+按 GEMM/分组/卷积及精度筛选后，再核 tile、cluster 与实选 ordinal。CUF-DSL-BS-SM103-C04 的 active.max 为 32,772 / 33,190 / 33,219 周期（min/median/max）。多次启动的初始化、split-K 归并与主乘法是不同工作；同名 trace 的 launch 序号也可能变化。
+40012
+DeepGEMM 的 grouped masked 有每 expert 的有效 M，固定缓冲区的大 M 只给容量。比较 NN、NT、TN、FP8/FP4 或 einsum 时先定哪边转置、scale 粒度、专家数及真正参与的行。对同一输入以表列 ordinal 的 active.max 比较，多余 padding 的字节不计作有效 FLOP。
+40013
+匹配 FlashAttention 时同时给 SQ 与 SK、Q/KV 头数、head dimension、causal、paged、split 和方向。反向、split-KV 的中间结果与最终合并可在不同 launch；表中数字只属所列 ordinal。不同 SQ/SK 即使同为 attention 也会访问不同数量的分数元素。
+40014
+FlashInfer 的 GQA decode、RoPE/page、block sparse、GEMM 与 sampling/top-k 各自有独立的输入和输出。先按 routine 与输入编码选行；GQA 要区分 Q 和 KV 头数，sampling 的词表大小不能代入矩阵乘的 K。选中 launch 的几何与 active.max 才能共同定位一项观测。
+40015
+FlashMLA 的 sparse decode 要匹配 head 数、KV 长度、top-k 和分片；dense prefill 与反向的序列维也要逐一相合。比较分片前后的整算子时需要加上 merge；表中每一行给选中 ordinal 的周期，同名 case 的不同阶段不能相加为一个 active.max。
+40016
+Triton 和 Gluon 的 dense matmul、gather/scatter、attention、归约分别按实际生成运行的 kernel 对照。一个教程调用若会发射多个 kernel，只把该行的 ordinal、block、grid 和输入作同一组。改变 mask、dtype 或实际有效元素后，逻辑工作量也要重算。
+50001
+对第 (i,j) 个输出，先解 A、B 两行的 E2M1 nibble，分别乘该行第 k//32 个 FP32 尺度，沿 K 做 FP32 点积。结果乘 alpha（默认 1），再加可选旧 C，转 BF16 原位写 D，返回 None。一个字节低半表示偶 k，高半表示奇 k；绝对值码表为 0、0.5、1、1.5、2、3、4、6，最高位给符号。
+L20D 的这个候选要求 M≥1、N%128=0、K%64=0、(K/2)%16=0，D 连续；C 若给出须同形、同 dtype 且连续。cc_major≥10 且 K%256=0 时可选 native，否则走先解量化的后备路径。逻辑 scale 分组 K32、入口 K64、native K256 与指令 K96 分别约束不同层。
+人工 M129/N128/K256 将一行 A 的首 16 字节置 0xA2、接一个 0x42，B 对应 0x22、0x52，余字节全零。两侧 scale 开头为 1、2。前组抵消，第二组贡献 4+24=28。把行重复到全矩阵，16512 个元素在默认、alpha=.5、另加 C=D 且原 D=1 三次分别全部为 28、14、15。先独立保存旧 C 才能发现覆盖顺序错误。
+50002
+BF16/FP16 的 paged FMHA 由页表、实际 KV 长度和 cu_seqlens_q 取有效位置；按 Q/KV 头映射、causal 与窗口计算 logits。用自然指数做稳定归一。若给逐头 sink，把它的 exp 加到分母，sink 没有相应 V。用自然 logsumexp 除以 ln2 得 log2 LSE，给了 LSE 缓冲即写入；return_lse=True 返回 (out,lse)，False 只返回 out。
+一条 query、一个 head、两个可见零分数 key、V=(2,6)、scale=1，无 sink 时两种输出均为 4，FP32 LSE=1。加入一个零分数 sink 后分母为 3，BF16 out=2.671875、FP16 out=2.666015625，FP32 LSE=1.5849624872207642。这两条入口各自的默认容差为 atol=0.01、rtol=0.05，允许不匹配比例 0。
+逐 token/head 的 FP8 KV 入口固定 causal，无窗口、无 sink。Q/out 是 BF16，K/V payload 是 E4M3，K/V 各按 token 与 KV head 取 scale，Q 的尺度为 1。按至多 32 把 key 一组，FP32 QK 乘 softmax scale 和 K scale。在各组的稳定最大值下，用未舍入的 exp 权重累加分母，将「未归一权重 × V scale」先舍到 BF16，再与 V payload 做 PV。最大值更新时同时修正已累加的分子分母。只原位写 out，返回 None，对外无 LSE。以上两个零分数、单位 scale 得 out=4。此入口对 out 允许不匹配比例 0.001 且相对 L2≤0.01，逐点 atol=0.01、rtol=0.05。
+50003
+逐请求按 cu_seqlens_q 切 Q，用该请求的 KV 长度屏蔽尾页，逻辑位置 k 先取 page_table[request,k//page_size]，再取页内 k%page_size。GQA 把相邻的一组 Q heads 映到一个 KV head；总头数应整除。两个请求用相同逻辑 k、不同物理页并给 V 不同常数，就能检测批间串页。零 logits 时输出等于可见 V 的平均。
+FlashMLA 的一种 FP8 latent cache 每行 656 B。前 512 B 为 E4M3 NoPE，随后 16 B 为四个 FP32 scale，各管连续 128 项；末尾 128 B 为 64 个 BF16 RoPE 分量。只改第二个 scale 应仅影响 NoPE 第 128–255 项。稀疏 top-k 索引由入口提供时，还要屏蔽无效索引并按实际有效数归一。
+50004
+把路由分数乘在 FC2 之前。x 与第一个 expert 权重展开到 FP32，FC1 点积后 BF16→FP32。按该入口的激活参数做 gated activation，乘该路 score，再 BF16→FP32。FC2 点积后第三次 BF16→FP32。同 token 的各路用 FP32 累加，最终转 y.dtype、原位写 y，返回 None。空 expert 不写，负路由 ID 不匹配有效 expert。
+人工 SwiGLU，alpha=1、beta=0、无 clamp。x=(1,1/128)，gate 权重 (1,0.5)、up 权重 (1,0)、FC2 系数 1.5，score=0.3。正确首元素 0.330078125；把 score 后移至 FC2 后是 0.328125，略过 FC1 舍入是 0.33203125。两相同 expert 的分数 0.3/0.7 合并得 1.09375。固定输入辨别舍入位置，较宽的误差门限可能同时接受几种结果。
+50005
+把 (token,top-k 路,expert,score) 作完整路由键。令一个 token 的两个 id 落在不同 expert，另留一个空 expert，给两组权重/scale 不同数；记录每次 gather 到的原行和 scatter 回的 token。每个有效分支各贡献一次，未分配部分的初始状态与输出 ABI 也须验证。
+FP8 scaled 的激活 scale 经转置沿 128 展开，两个 expert 权重的尺度各沿两维按 128 展开；MXFP8 的 E8M0 scale 字节必须小于 255。NVFP4 的权重、可选 token scale、输出 scale 分属不同阶段，历史接口返回含输出的单元素列表。各函数舍入顺序独立，BF16 路径的第三次舍入不能代替这些量化步骤。
+50006
+各组 tile 数为 ceil(Mg/TM)×ceil(Ng/TN)，求其前缀和 P。对全局 tile t 找到满足 P[g]≤t<P[g+1] 的组，局部编号 t−P[g] 再按该组栅格次序解出 mn。持久 CTA 从本 block 编号起按 gridDim.x 加步长。masked 输入只写本组 row<M_actual，物理 backing 的补齐行须保护。
+若组 tile 数为 [2,0,3]，前缀为 [0,2,2,5]。全局 t=2 落在第 3 组的第一个 tile；对重复前缀用 upper_bound−1。不同 K 会改变每 tile 的工作量，即使相同 tile 数也可能有长尾。
+50007
+将 payload、scale、旧 C 和目的 D 各写一份 shape/stride。FP8 的两端 scale 可能沿不同轴广播；MXFP4 的 K32、NVFP4 的 K16 和 blockwise 的二维分组不能由相同 dtype 自动推知。只改一个 K 组的 A scale，正确结果只改变涉及该组点积的输出项。
+DeepGEMM 的 NT 用 A×Bᵀ；该版本的 SM90 接 FP32 scale，SM100 接四个 UE8M0 打包于一个整型字。LHS scale 需转置和满足 TMA 对齐。masked grouped 的有效 M 小于 backing 的 M 时，用非零哨兵检查无效行是否被改写。
+50008
+FlashMLA split merge 的输入 LSE 为 log2。对 split 的 (L_i,O_i) 取 m=max L_i，w_i=2^(L_i−m)，先求 O=Σ(w_i O_i)/Σw_i，再将 (m+log2 Σw_i)×ln2 写到输出 LSE。若有 sink，用它增加输出归一分母；该入口已写的自然对数 LSE 保持先前值。L=(0,1)、O=(3,9) 时 O=7、LSE=ln3；另加零 logit sink，O=5.25、LSE 仍 ln3。
+FlashInfer 0cb2bc9b 的 SM103 C++ CUTLASS 分支列 M128、N128/192/256、K768 和 FP16/BF16 输出，共六种组合。相同版本 DSL 表中虽有 SM103 tactic，Sm103Kernel 实际设为 None，使需要非空 kernel 的分支不可达。运行时还要核 packed payload 的逻辑 K、N/K 对齐、scale 和输出容器。
+50009
+prefill 消费一段 token 和可选初始状态，decode 从上一步状态继续，MTP 对同一请求有多个预测位置。把状态按实际 slot 映射交给下一次调用；核对并行输出之外还要比较最后的 recurrent state、卷积历史缓冲及未分配 slot。以两段相接和一次处理全段做对照，交换两个请求的 slot 可暴露跨序列污染。
+状态的 K-last 与 V-last 在方形维度上会有相同 shape。用不对称元素填充，按 row/column 的 stride 和 dtype 解读，明确定义入口是更新给定 state 还是交回新 tensor。可变长度按每个序列边界重置，padding 不产生有效更新。
+50010
+B300、148 SM、CUDA 13.2、1 CTA/SM 的 FP8 attention 热端到端对照中，KV tile 128→256、每次循环 MMA 4→8，时长 **84.8→92.4 µs**，约慢 9%，相对 L2 为 8.7e−6。扩大 tile 会同时改变循环、TMEM/shared 用量与供数重叠。该作者观测不足以把差异单独归到 MMA 次数。
+比较 wrapper、kernel-only、CUDA graph replay、冷热端到端时，在相同 stream 标起止事件；预先决定状态重置、转置、输入分配和多 launch 合并是否在窗内。把拒绝输入、没有 PERF 行和成功但用时更慢分开。
+50011
+cudaEventRecord 将事件入队到指定 stream，cudaStreamWaitEvent 在目标流后续操作前建立依赖。enqueue 成功只表示提交成功。紧跟 launch 查询 cudaGetLastError 检查配置/发射状态，再在选定 stream 或终止 event 上同步以暴露执行中的错误。检查每次返回，避免上一操作的错误被误归到下一次调用。
+测单次 kernel 时先预热，起止 event 在同一条有依赖的流，等待结束 event 后用 cudaEventElapsedTime 得 ms。另一个流同时执行的无依赖工作没有自动纳入此序列；端到端墙钟须另设计时边界。
+50012
+resident CTA/SM ≤ min(块数上限，线程上限/每块线程，寄存器预算/每块分配，shared 预算/每块分配)，各项取整。实际寄存器按 warp 等粒度分配，shared 含静态、动态与预留，cluster 另受成组驻留限制。B300 的 256 线程例，128/40 regs/thread 对应 occupancy API 2/6 CTA/SM。
+grid 大小决定总任务数，block 大小决定每 CTA 的线程，launch 第三项为动态 shared 字节，第四项是 stream。B300 SXM6 AC 默认 49,152 B/block，显式 opt-in 上限 232,448 B/block，233,472 B/SM；大动态申请还要设置具体函数的 cudaFuncAttributeMaxDynamicSharedMemorySize 并检查返回。
+50013
+float4 一次读 16 B，实际指针（含切片 offset）须 16 B 对齐。令 n4=n//4，只有 j<n4 的线程读写向量，尾部从 4*n4 至 n−1 各一次标量处理。单独保证分配基址对齐不足以支持 offset=1 个 float 的切片。
+例如 n=7，由一个向量搬 0–3，再标量搬 4、5、6。源和目的都要过对齐检查。做 dot/reduce 时还要把尾项贡献并入同一参考；消去一次越界不应顺带漏掉最后三项。
+50014
+发布 payload 的 producer 先写数据，再对同一个 flag 作 release store。consumer 在覆盖双方的 scope 用 acquire load 读到相应发布值，之后才读 payload。device scope 不覆盖另一 GPU 或 host observer；system scope 还要求该地址、设备及互连真的支持该操作。
+atomicAdd 等读改写的返回通常是旧值，计数达到门限与数据可见是不同条件。fence 只约束执行它的线程的顺序，仍需双方匹配的通知和观察。先在两个参与者和一个 payload 的小例中指出谁等待什么，再扩大到 CTA/cluster/跨设备。
+50015
+ncclSend/Recv 的 count 用元素数，8 个 BF16 填 count=8；内存注册与网络插件的字节数为 16 B。配对 peer、communicator、dtype 和设备，再核 stream 的异步寿命。主机 API 返回成功后仍要等待已排入流的通信实际完成。
+NET v11 connect/accept 可成功而 communicator 仍为空，继续用同一 handle 重试。注册 buffer 后 isend/irecv 给空 request 表示当前未接收提交，须重试；非空 request 交 test，直到完成才消费结果。需要 iflush 时另交 flush request 并等它完成，再注销、复用或释放内存。
+50016
+NIXL GPUNetIO（05e4243f）准备请求时用 customParam 指定 stream；为空从池中取，否则按 uintptr_t 恢复调用者 stream。postXfer 在该流发 read/write 后返回 IN_PROG。此版 checkXfer 在第一个环槽 completed 分支即 return，不能由此推出多段请求全完成。调用者测试先轮询、release、同步 stream 后再 deregister。
+NCCL GIN（1933fdd6）的 all-to-all 用对称窗口。signalIndex=blockIdx.x，各接收 CTA 等待起始 signalValue+nRanks，随后 flush、release barrier；host 等相应流完成再注销。NVSHMEM 的 signal/wait、quiet 与各 API 自己的作用域分别核对，换 transport 后原请求的完成保证不能沿用。
+50017
+生成器列出的候选还需经过 Toolkit/架构宏、模板特化、manifest 过滤、链接注册与运行时 can_implement。CUTLASS 的 SM103 config 要求非 Clang nvcc ≥12.9 且设备分支满足 __CUDA_ARCH__==1030；项目支持表对 B300 与 CUTLASS 3 另列 Toolkit 13.0。两者回答不同层的要求。
+验证自己实际选择的算子时保留完整 operation 名、A/B/C/D 编码、tile 与 cluster 和 can_implement 返回，运行后对同一启动的函数/反汇编。
+50018
+遇到 static_assert 时先把失败特化的 target、dtype、layout、tile、alignment 填到原谓词。某条 atom 接受只能证实该层几何或类型合法，collective、epilogue 或设备入口仍可拒绝。例如 F16/BF16 M128/N24 的单 CTA SS 接受几何，同形 TS 要 N 为 16 的倍数。
+Runtime 的 can_implement 还需核指针实际对齐和 leading dimension。用一次只改一个参数的合法/非法对照定位层级，编译失败与 kernel 未注册要分开。
+50019
+Thrust 的 [first,last) 是半开区间。选择 host/device policy 与迭代器系统后，输出起点必须能写相应区间。transform 将单目或双目结果顺序写入，返回末端输出迭代器；reduce 用初值和累积算子返回标量。并行 reduce 的结合次序会影响浮点结果。
+例如输入 (1,2,3)，变换 x→2x 写出 (2,4,6)，返回 out+3；以 10 作初值 reduce(sum) 得 16。zip 或 permutation iterator 保留其底层引用，scatter 应核目标映射是否有副本及其冲突语义。
+50020
+判断 CCCL 接口可否调用，要分开 host 可见的声明、设备编译目标、模板是否满足约束和运行时资源。host 侧 type trait 为 true 只说明该实例的类型关系。host/device 可调用、所需 scope、地址可访问以及 allocator 的生命周期仍由具体特化决定。
+cuda::std 的窄化、CV/ref、iterator traits 与执行位置相互独立。用相同参数在指定 device pass 实例化实际调用，记录第一个失败的 requires/static_assert；负例在预期层拒绝可以验证门槛，不能给出运行时吞吐。
+50021
+FP16 的最近偶数规则可用两个中点区分。1+2⁻¹¹ 舍为 0x3c00，1+3·2⁻¹¹ 舍为 0x3c02；2⁻²⁴ 与 2⁻²⁵ 分别是 0x0001 与 0x0000。65504、65520 分别得最大有限 0x7bff 与 +Inf 0x7c00，−0 保留 0x8000。芯片的 FTZ、饱和转换或其他 dtype 会改变边界。
+在支持的设备路径 CUTLASS half_t 由 __float2half_rn 等进行转换；host 可走 F16C 或软件实现。BF16 的指数/尾数字段不同，二者同为 16 位并不共享位型。检查输入、累加和最终窄化各自模式。
+50022
+先识别真正可见的输出。返回 None 的原位调用要比较被改写的张量；返回 tuple/list 时，逐项核 shape、dtype、别名与数值。以调用前快照独立算基准，防止被测实现改动 oracle 的输入。离散索引、长度和位型用精确比较。
+对有限数逐点检查 |got−ref|≤atol+rtol·|ref|，再按实际合同以元素总数作不匹配比例的分母，有相对 L2 门限时另算 ||got−ref||₂/||ref||₂。处理零范数、NaN、Inf 须沿入口定义；分布较稀时少数非零错误会被全张量均值掩盖。
+50023
+服务端 SM120 的小 M 分裂 K 可能增加有效 CTA，也引入 partial 写回、归约或新 launch。先同时固定 M/N/K、模型路径、并发与 graph 模式，再区分 kernel、eager 与服务时长。K=8704、S=2 时每段 4352，4352 可被 128 整除；单凭整除条件无法解释该配置被跳过。
+PDL 只允许后继在发布的依赖点开始相关工作，仍需显式等待前置数据就绪。检查量化变换、融合、输出 scale 和临时分配是否也变动，避免把 wrapper 节省算成单次 GEMM 加速。
+50024
+判断 tile 优化先算该窗口的有效 FLOP、请求字节和可复用数据量，再从同一 action 对照 DRAM 字节、issue、eligible warps、等待、寄存器和 shared。扩大 tile 可提高复用，同时减少并行或增加 register spill；必须观察保持不变的输入与输出。
+例如 GEMM 的有效 FLOP 可按 2MNK×batch，相同输入只改一种 mainloop 或 stage 数，分别测热身后同窗时间和实际资源；按每次采集的 (读+写)/ns 算物理带宽。改变 epilogue 或 precision 则工作和容差也要重定。
+50025
+调用设备库前把 shape、stride、capacity、累加型、输出及 workspace 参数落实到同一接口。workspace 查询得到的字节是给该 shape、dtype、算法和设备的预算；实际调用再检查 status。host reference 计算期望值，设备输出需在所属 stream 完成后读取。
+分组、batch 和 split-K 共享矩阵形式但有不同 offset/归约范围。把旧 C 与 D 分开存一次、再以 C/D 共享存储复试，使用事前备份可验证 epilogue 真正读写的对象。
+50026
+在同一操作、shape、输入输出 dtype 和检查结果下比较 mean_ms。元素宽度相同也可能改用半精度计算、向量搬运或不同激活近似。先筛原结果明确通过的格，再核端点和尾行。LeetCUDA 的原机型未披露。
+50027
+归约窗口还需对齐累积 dtype、归约轴、输出形式和精度要求。dot、RMSNorm 与 softmax 均可遍历同一个 S×K，却分别产生标量、逐行缩放的矩阵或概率。相同 shape 的 mean_ms 只在同一操作及输出合同下可比。
+50028
+按 M/N/K 与 layout 选择同一 GEMV/GEMM，按边长和访问方式选择同一 transpose/embedding。NMS 另有 keep 数，候选若保留不同目标即改变工作与结果。表中已有时间但标记失败的格只说明运行完成了计时。
+50029
+NCCL 拓扑选型先确定 rank 到 GPU/NIC、PCIe/NVLink/网络可达性，之后才有算法、协议（如 Simple/LL/LL128）、channel 与 plugin 的候选。环境选项限制候选；实际使用的路径需要该 communicator 初始化与该次 collective 的选择。
+对照相同 rank 数、消息字节、进程/GPU 绑定和传输方向；改变单个选项并保存初始化输出及实际运行结果。注册 MR 成功和数据已能在远端消费分属不同边界。
+50030
+CUB 的 DeviceScan/DeviceReduce 等先以 d_temp_storage=nullptr 查询所需字节，分配后用相同类型、元素数、stream 和 policy 实际发射，等待该 stream 再读结果。缓存可复用到足够容量且上次工作已结束时；重叠执行不能复用同一可写区。
+BlockLoad/Store/Scan 是 CTA 集合操作，参与线程和 TempStorage 对应同一 block。尾块要传真实 valid_items 或屏蔽无效加载，在 shared 临时区给下一集合操作重用前执行该调用要求的同步。
+50031
+FlashAttention 的 head dimension、forward/backward、输入 dtype、causal/local、split、paged 与目标特化共同决定可发射函数。编译时关闭某个 HDIM 族后，即使运行时形状合法也没有该实例。QK 和 V 的 head_dim 可以不同，要核两项模板维度。
+SM90 backward 的 128/128 无 mask 选择 M80×N128；causal、local 或 sparse Q=128 改为 M64，sparse Q=160 可保留 M80。head_dim 192 时 V=128/192 的 dO stage 分别为 2/1。确认实际编译目标和函数后再归因性能。
+50032
+先按该 routine 的 rank、dtype、device 与实际 stride 逐个核 host guard。仅要求最后一维 stride=1 与要求整个张量 contiguous 有不同接受集合。用一块 [5,8] 存储取 [:, :4] 得 shape [5,4]、stride [8,1]，可满足前者，不满足标准行主 contiguous。
+分页 KV 检 page_table dtype、有效长度、page_size、head 映射和输出容量；量化 GEMM 另外检查 packed 逻辑 K、scale dtype/shapes 和对齐。一个 guard 通过仍需余下的检查、工具目标和已选实现。

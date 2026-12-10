@@ -1,0 +1,13 @@
+operation	rule	condition	outcome	implementation
+GmemTiledCopyA	真 / 假的类型	size(shape<1>(ClusterShape{}))== 1	SM90_TMA_LOAD / SM90_TMA_LOAD_MULTICAST	50_hopper_gemm_with_epilogue_swizzle
+GmemTiledCopyB	真 / 假的类型	size(shape<0>(ClusterShape{}))== 1	SM90_TMA_LOAD / SM90_TMA_LOAD_MULTICAST	50_hopper_gemm_with_epilogue_swizzle
+GmemTiledCopyO	真 / 假的类型	!Split	Kernel_traits::GmemTiledCopyO / Kernel_traits::GmemTiledCopyOaccum	flash_fwd_kernel
+InternalGmemTiledCopyA	真 / 假的类型	!SwapAB	GmemTiledCopyA / GmemTiledCopyB	sm90_mma_multistage_gmma_rs_warpspecialized
+InternalGmemTiledCopyB	真 / 假的类型	!SwapAB	GmemTiledCopyB / GmemTiledCopyA	sm90_mma_multistage_gmma_rs_warpspecialized
+OutputTileIterator	真 / 假的类型	StrideSupport == conv::StrideSupport::kUnity	PackedOutputTileIterator / StridedOutputTileIterator	default_epilogue_simt / default_epilogue_with_broadcast
+SmemTiledCopyO	真 / 假的类型	!Split	Kernel_traits::SmemCopyAtomO / Kernel_traits::SmemCopyAtomOaccum	flash_fwd_kernel
+ThreadLayoutMNK	真 / 假的类型	kTileM == 16	Layout<Shape<_1,Int<kWarpsCount / 1>,_1>> / Layout<Shape<_2,Int<kWarpsCount / 2>,_1>>	fused_moe_kernel_traits
+WarpTileIterator	真 / 假的类型	(ThreadblockShape::kN == 256)||(ThreadblockShape::kN == 128 && ElementsPerAccess == 8)	WarpTileIteratorNotMixed / WarpTileIteratorMixed	default_epilogue_tensor_op
+WarpTileIterator	真 / 假的类型	(ThreadblockShape::kN == 256)||(ThreadblockShape::kN == 128 && ElementsPerAccess == 8)||(ElementsPerAccess == 4)	WarpTileIteratorNotMixed / WarpTileIteratorMixed	default_epilogue_tensor_op
+mma_simt · ThreadLayoutA	真 / 假的类型	platform::is_same<layout::ColumnMajorInterleaved<4>,LayoutA>::value	layout::ColumnMajor / platform::conditional<platform::is_same<layout::RowMajorInterleaved<4>,LayoutA>::value,layout::RowMajor,LayoutA>::type	mma_simt
+mma_simt · ThreadLayoutB	真 / 假的类型	platform::is_same<layout::ColumnMajorInterleaved<4>,LayoutB>::value	layout::ColumnMajor / platform::conditional<platform::is_same<layout::RowMajorInterleaved<4>,LayoutB>::value,layout::RowMajor,LayoutB>::type	mma_simt

@@ -1,0 +1,102 @@
+designs:
+  root:
+    method: An mma.sync CTA visits sparse keys and directly normalizes a token/head block, with a 64-key, two-stage ring
+    workload: Forced cfg2, 64-head geometry and one key split with the required shared memory
+  split_kv:
+    method: MMA CTAs publish unnormalized FP32 output and max/sum by key split, then a combine kernel folds the sink and writes output
+    workload: Underfilled token/head grids with multiple key splits and suitable aligned partial workspace
+  tcgen05:
+    method: A CTA uses gather4 and two QK issuers, lazy softmax and TMEM PV before normalizing its 64-head tile
+    workload: Accelerated build with H>=64, one key split and T*ceil(H/64)>=SMs
+  tcgen05_packed:
+    method: One CTA builds a pool-major union of sparse keys for multiple tokens, preserves duplicate occurrences and runs tcgen05 on the shared rows
+    workload: Accelerated small-head calls with full-grid groups of 2,4 or 8 tokens and at most 2560 gathered indices per group
+changes:
+  mma_geometry:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Decomposition
+        - DESIGN.Tile_pipeline::MAIN
+      split_kv:
+        - DESIGN.Work_schedule::ATTENTION.Decomposition
+        - DESIGN.Tile_pipeline::ATTENTION
+    workload: MMA direct or split family under host planning or force
+    details:
+      - HB=16/32/64, KC=64/128/192, STAGES=1/2/3, QKS=0/8/16/32 change head ownership, ring sizes and Q fragments. Split stage index is (c-chunk_lo)%STAGES. Depth>=3 must commit empty async groups past chunk_hi. QKS32 can reuse slot zero for query staging.
+      - For (HB,KC,STAGES,QKS), cfg1..4 use (64,64,2,0),(64,64,2,16),(32,128,1,0),(32,64,3,32). cfg5..8 use (16,64,3,32),(64,128,1,0),(32,128,1,32),(16,128,1,32). All eight use one K partition.
+      - cfg9..12 use two K partitions with (64,64,2,16),(32,64,3,32),(16,128,1,32),(64,64,2,0). The forced KC192 follow-ups have HB32 or 16, QKS32, one stage. Each tuple fixes the slot layout used to count chunks.
+  early_indices:
+    type: local
+    baselines:
+      root: DESIGN.Tile_pipeline::MAIN
+      split_kv: DESIGN.Tile_pipeline::ATTENTION
+    workload: HB16 cfg5/8 and their DQ derivatives cfg123..126
+    details: EI_IDXPRE prefetches a whole index row into 4624 shared bytes at width<=1152. EI_METAPAR borrows warp_max/warp_sum for parallel metadata at requests<=64. Otherwise read indices globally or resolve metadata serially.
+  column_split:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN
+        - DESIGN.Tile_pipeline::MAIN
+      split_kv:
+        - DESIGN.Work_schedule::ATTENTION
+        - DESIGN.Tile_pipeline::ATTENTION
+    workload: HB16 with CTAs*DQ<=SMs
+    details: Use DQ=2 or 4 CTAs with DQ the fastest grid dimension. Repeat gather/QK/softmax, partition latent_dim/DQ output columns. In split mode write disjoint partial columns and identical m/l, then combine full rows. Fused combine excludes DQ>1.
+  merge_geometry:
+    type: parameter
+    baselines:
+      split_kv:
+        - DESIGN.Work_schedule::COMBINE
+        - DESIGN.Work_schedule::Flow.Launch
+        - DESIGN.Tile_pipeline::COMBINE
+    workload: Multi-split MMA output
+    details: Use CT512 if T*nb*HB is below a wave, else CT128. Four 128-thread groups or one reduce the row. CM=1 prefetches four vectors, redirects zero-weight loads to split zero and explicitly zeroes the contribution. Production uses FP32 partials, ordinary stream order and COPT=0.
+  tc_issue:
+    type: local
+    baselines:
+      tcgen05: DESIGN.Tile_pipeline::MAIN
+      tcgen05_packed: DESIGN.Tile_pipeline::MAIN
+    workload: Force-only alternatives to production cfg90
+    details: Default CK64/STG2/RD1, QP/REV/PREFETCH, TMA gather4, MBA/QIS/QIS2/SX2. Packed adds IS prefetch into unused KV storage before union. Forced choices include RD2, CK32/STG3..4, CK128/STG1, forward order, SPIN, 16-byte cp.async, one QK issuer or dual PV. Rebudget SMEM and 512 TMEM columns.
+  tc_split:
+    type: combination
+    baselines:
+      tcgen05:
+        - DESIGN.Work_schedule::MAIN
+        - DESIGN.Tile_pipeline::MAIN
+      split_kv:
+        - DESIGN.Work_schedule::ATTENTION
+        - DESIGN.Work_schedule::COMBINE
+        - DESIGN.Work_schedule::Flow.Launch
+    workload: Forced cfg13/38 with DSV4_CFG or DSV4_FORCE_S
+    details: Add key_split to tc_attn_kernel. Publish raw TMEM O, mrun and lrun in FP32 via part_stride<64>. launch_combine<64,false> owns sink and normalization. Auto never selects this pairing and packed gt>1 excludes key split.
+  probe_schedule:
+    type: combination
+    baselines:
+      tcgen05_packed: DESIGN.Work_schedule::MAIN
+      root: DESIGN.Work_schedule::MAIN
+    workload: Accelerated H<64 with gt>1 and a one-split fallback MMA plan
+    details:
+      - gt=2 implies ratio<=2.6 and skips probing. For gt=4/8 sample eight index groups for mean union*gt/sum(cardinalities). Choose packed at 0<ratio<=2.6, else MMA, including timeout. Selection depends on current index bytes.
+      - With groups>=2*(SMs-8) and side-stream, events and pinned storage available, run the probe on the side stream while the main stream processes the first (SMs-8)*gt tokens packed. Run the remaining range with the probe-selected plan and join by event. Otherwise probe then launch the whole batch.
+  graph_fastcall:
+    type: combination
+    baselines:
+      root: DESIGN.Work_schedule::Flow.Launch
+      split_kv: DESIGN.Work_schedule::Flow.Launch
+      tcgen05: DESIGN.Work_schedule::Flow.Launch
+      tcgen05_packed: DESIGN.Work_schedule::Flow.Launch
+    workload: Stable repeat inputs and eligible ordinary plan or registered fastcall
+    details: The second matching pointer/shape/scale/plan/flags key can capture. Force, dual plans and inadequate workspace bypass ordinary graphs. Failures disable capture and use direct launches. DSV4_FASTCALL=1 verifies object/scalar identity. Dual fastcall probes the current indices every replay.
+code_selects:
+  - details:
+      - Try accelerated 103a then 100a and finally non-a 103/100. Non-a folds TC/packing into MMA without a dual probe. On a builds choose tcgen05 if H>=64 and T*ceil(H/64)>=SMs. For H<64 halve gt from 64/H until gt*width<=2560 and ceil(T/gt)>=SMs, requiring gt<=T.
+      - With gt>1 and single-split MMA alternative apply probe_schedule. Otherwise plan MMA. A full wave starts with (KC,STAGES)=(128,1) and cfg6/7/8 for HB64/32/16, respectively. Underfill halves HB down to 16 when it increases CTAs or ties with no more splits.
+      - For nchunks>4 and base<SMs grow splits toward one wave without exceeding it. At base>=4 and 2*base*nchunks<SMs allow finer 64-key subdivisions. Cap at 128 and available workspace. One-stage underfill may switch to narrow cfg4/5 if the alternative retains CTA count.
+      - Narrow reconsideration requires base<=2 and width<=640, or wide_chunks<=2,narrow_chunks>=4,base>=8, or padding rule with splits>1 and 2*ceil(width/splits)<=KC. Root HB64/cfg2 requires force.
+coverage:
+  - details:
+      - The tcgen05 and packed source aliases bar_land at mbar+4*STG with tmem_base_s and nearby union controls. The abstract nodes do not establish full-domain safety for this layout. HND and nonnull cu_q are required. A missing/small CUDA workspace is replaced by private 32 MiB, then enlarged if needed.
+      - Unexpanded fused_combine uses tagged 64-bit row counters in the last CTA and excludes DQ>1 and FP16 partials. Forced cfg61/62 use paired CTAs for a logical m128 with cluster exchange. Default paths do not use either organization.

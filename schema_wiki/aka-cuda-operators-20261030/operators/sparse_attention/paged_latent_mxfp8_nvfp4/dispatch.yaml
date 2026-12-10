@@ -1,0 +1,89 @@
+designs:
+  root:
+    method: Warp MMA CTAs compact selected cache entries and publish per-split partials, then a wide warp-per-head combine writes output and LSE
+    workload: HB32 multi-split calls with a combine grid of ceil(BS*heads/4)>=SMs and enough dynamic shared memory
+  tcgen05_tmem:
+    method: A tcgen05 CTA decodes selected entries, runs QK/PV in TMEM and stages partials for a separate wide combine
+    workload: 64 heads with sufficient raw list width and parallel chunks for tcgen05, outside the fused-merge gate
+changes:
+  wide_mma:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Mapping
+        - DESIGN.Tile_pipeline::MAIN.Storage.q_slot
+        - DESIGN.Tile_pipeline::MAIN.Storage.p_slot
+    workload: MMA with head count divisible by 64 and cfg64's one-round schedule favored
+    details: HB32/NT256 becomes HB64/NT512. Workers=BS*(H/64)*splits. Per-thread decode shrinks 128 to 64 dimensions. Q/P/reduce shared bytes grow 33280/4608/576 to 66560/9216/1088, K stays 66560. Total 143424+8*listn. Compaction order follows thread-major width 512.
+  narrow_merge:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::COMBINE.Mapping
+        - DESIGN.Tile_pipeline::COMBINE
+    workload: MMA splits>1 and ceil(BS*H/4)<SMs
+    details: Assign one 128-thread CTA per row/head instead of one warp. Each thread merges four dimensions, visiting splits in ascending order and skipping empty -inf partials. Remove four-split prefetch and butterfly stats. Fixed shape 8 on the MMA path uses this geometry.
+  direct_output:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN
+        - DESIGN.Work_schedule::Flow.Launch
+        - DESIGN.Work_schedule::COMBINE
+    workload: MMA with one resolved split
+    details: Skip partial allocation and COMBINE. MAIN normalizes in log2 space, merges the sink, writes BF16 O and natural-log LSE. Empty selection writes zero and +inf. TCGEN still computes partials at one split.
+  split_fanout:
+    type: parameter
+    baselines:
+      root: DESIGN.Work_schedule::MAIN.Mapping
+      tcgen05_tmem: DESIGN.Work_schedule::MAIN.Mapping
+    workload: The host plans MMA splits from its page-count estimate and TCGEN splits from raw list chunks
+    details:
+      - 'For MMA items=BS*(H/HB): below one SM wave choose ceil(SMs/items), capped by maxchunk and 16. Otherwise minimize rounds*(per*64+39), per=ceil(maxchunk/s)>=3 for candidates, with CTAs/SM=min(MINCTA,smem_per_sm/smem). HB64 needs one round.'
+      - TCGEN chunks=ceil(listn/64). Cap s at min(16,chunks,max(1,SMs/(BS*nhb))). At minimum achievable ceil(chunks/s), take the largest divisor of chunks if any, otherwise retain the cap. The two bounds can differ greatly on short contexts.
+  full_head_tile:
+    type: local
+    baselines:
+      tcgen05_tmem:
+        - DESIGN.Tile_pipeline::MAIN.Storage.q_slot
+        - DESIGN.Tile_pipeline::MAIN.Storage.p_slot
+        - DESIGN.Tile_pipeline::MAIN.Storage.tmem_acc
+    workload: H=128 and 4*BS>SMs on TCGEN
+    details: Use 128 heads per CTA, standard instead of WS MMA and four 128-thread groups with 16 output values each. Expand Q/P to 131072/16384 bytes, shared total 217088. Merge remaining output columns through staged_out. Fixed case 0 has BS=48.
+  paired_head_blocks:
+    type: local
+    baselines:
+      tcgen05_tmem:
+        - DESIGN.Work_schedule::MAIN.Decomposition
+        - DESIGN.Work_schedule::MAIN.Mapping
+    workload: H=128 and 4*BS<=SMs on TCGEN
+    details: Use two independent 64-head CTAs per row. Each gathers again and loads only its own Q block. Absolute head indices include hbase while staging remains block-local. The one-wave split budget halves. Fused peer group becomes bs*nhb+hb.
+  fused_merge:
+    type: local
+    baselines:
+      tcgen05_tmem:
+        - DESIGN.Work_schedule::COMBINE
+        - DESIGN.Work_schedule::Flow.Launch
+        - DESIGN.Tile_pipeline::MAIN
+    workload: TCGEN splits fit one wave, shared limits bound residency to one CTA/SM and head parallelism suffices
+    details: Remove the COMBINE launch. Keep owned head slice in Q staging, stream other partials from global and synchronize each (row,head block) with release/acquire arrival and departure counters. Last CTA resets both. Grow-only zero-initialized counters require serialization.
+  two_node_graph:
+    type: local
+    baselines:
+      tcgen05_tmem: DESIGN.Work_schedule::Flow.Launch
+    workload: Nonfused TCGEN when the caller is outside graph capture
+    details: Cache a dependent main/merge graph, main LSE null, and patch the merge's newly allocated LSE pointer. Key all operand pointers, device, stream, geometry, split count, head blocks and scratch. During outer capture launch both kernels directly. MMA launches directly.
+  q_copy:
+    type: parameter
+    baselines:
+      tcgen05_tmem: DESIGN.Tile_pipeline::MAIN.Storage.q_slot
+    workload: TCGEN driver entry missing or Q tensor-map encoding fails
+    details: Switch from TMA to 16-byte cp.async.cg into the same SW64 layout, predicate/zero-fill padded heads and wait_group 0 instead of an mbarrier. Map cache keys Q address,H,BS,device.
+code_selects:
+  - details:
+      - Set BS=batch*query_len. The host sums min(budget,max(0,pages-2)*page_size) across caches and clamps nest to [1,listn]. The generator reserves two spare pages per cache. Repeated selectors can exceed this distinct-slot estimate. Device MMA partitions the actual compacted count.
+      - Choose TCGEN if H<=128,listn>=128 and BS*nhb*min(16,chunks)>=(SMs+2)/3 (integer). nhb=2 iff H=128 and 4*BS<=SMs, else 1. If no TCGEN, use HB64 iff H%64=0,nest>=listn,s64 fits one round,s64.depth<=s32.depth and 5*s32.sms<6*s64.sms. Otherwise use HB32.
+      - MMA one split writes directly. Multi-split uses wide merge if ceil(BS*H/4)>=SMs else narrow. TCGEN always produces partials and uses wide combine unless fusion qualifies. Fuse only at BS*nhb*splits<=SMs and 2*SMEM[Heads]>smem_per_sm, with Heads=128 or splits*512>=64*32.
+coverage:
+  - details: The complete nodes represent only HB32 wide merge and 64-head TCGEN separate merge. Other head counts, one split, paired blocks, narrow merge and fused cases have explicit deltas. Fixed operator timing/kernel counts do not isolate the source-comment A/B measurements.
+  - details: Final NCU performance passed 6/10. Shapes 0,1,3,9 exceeded threshold under the 2026-10-25 performance exception. The final task hash, current per-output validation receipt and external comparison formula are unavailable. The acceptance file has 20 timings per side per shape.

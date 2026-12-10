@@ -1,0 +1,47 @@
+id	figures	context
+11771	85	Series structure: Part 1 (Fundamentals) → Part 2 (Hardware Instructions) → Part 3 (85% SOTA) → Part 4 (Beyond SOTA).
+11790	65,40,536	108 SM / 4 TC per SM / 80 GB HBM at 2.0 TB/s / 192 KB SMEM+L1 per SM / 65,536 registers per SM / 40 MB L2 / async cp.async
+11791	50,65,536	132 SM / 4 TC per SM / 80 GB HBM at 3.35 TB/s / 256 KB SMEM+L1 per SM / 65,536 registers per SM / 50 MB L2 / TMA engine
+11792	65,536	**148 SM** / 4 TC per SM / 7.672 TB/s HBM / **228 KB** SMEM+L1 per SM / 65,536 registers per SM / **192 MB L2** / 5th-gen TC / **256 KB Tensor Memory**
+11818	228	- Each tile pair fits in shared memory: 2 × 64×64 × 2B = 16 KB (well under 228 KB available)
+11848	16.4,87	**Performance: 288.3 TFLOPS** — 87% improvement. Bank conflicts were nearly halving performance. Now at 16.4% of cuBLAS.
+11866	85	Multicast TMA, 2×SM MMA, warp-specialized pipelines, and output double-buffering techniques that push Blackwell GEMM performance to 85% of cuBLAS state-of-the-art.
+11881	227	Blackwell SM has up to 227 KB SMEM. Under 256×256×16 2×SM MMA (BF16):
+11893	48,40	**Additional free benefit**: Previously the C tile occupied 64 KB (~40% of SMEM). Now using `2 × BM × StageN × 2B = 16 KB`, the **saved 48 KB can increase load-side pipeline depth**.
+11895	15	The remaining 15% comes from: GMEM write-out overhead and CTA scheduling launch overhead. The next article introduces persistent kernels + Cluster Launch Control.
+11896	4096,100.6	Persistent kernels with CLC scheduling, TMEM circular buffering, and block swizzle techniques that push Blackwell GEMM to 100.6% of cuBLAS on 4096³ and beyond for production workloads.
+11924	10	In actual LLM workloads, M = batch × prompt_length ≈ 10²-10³, while N/K depend on the model (Gemma 3 27B has wide range).
+11925	5376	Example: Gemma 3 serving with M×N×K = 512×8192×5376
+11980	2026	Technical analysis of the GTC 2026 presentation demonstrating progressive GEMM optimization on B200 GPU using CUTLASS Python, from baseline to near-peak Tensor Core throughput.
+11981	2026	"This document analyzes the GTC 2026 presentation ""Achieve Peak Tensor Core Performance for GEMM on Blackwell via CUTLASS Python"" by NVIDIA engineers Linfeng Zheng and Albert Di. It systematically demonstrates p"
+12011	300	Progressive tutorials, each 200-300 lines of code:
+12037	1640	Baseline performance: **1.64 PFLOPS (1640 TFLOPS)** with random float data.
+12050	256	- MMA dimension: M=256 (spanning 2 SMs)
+12057	1800	Latency hiding: (7-1) × 512 = **3072 cycles** — well above 1800 cycles.
+14381	50	SM120 targets consumer-grade Blackwell GPUs (RTX 50 series), supporting narrow-precision MMA but **without UMMA/TMEM/CLC**.
+14401	232,40	static constexpr uint32_t LoadRegisterRequirement = 40; static constexpr uint32_t MmaRegisterRequirement = 232;
+14488	10.0,12.0	Note: Consumer Blackwell (compute capability 12.0) differs from datacenter Blackwell (compute capability 10.0) in several ways — notably, consumer parts lack Tensor Memory. This series covers datacenter Blackwe
+14503	15,31	**TMEM is 256 KB per SM**, organized two-dimensionally with 512 columns and 128 rows (channels), each cell being 32 bits. This inherent 2D structure is reflected in the 32-bit address: bits 31-16 encode the cha
+14506	31,63	Data typically enters TMEM through UMMA operations and is explicitly moved out to registers via `tcgen05.ld` for post-processing. Manual loading into TMEM is possible via `tcgen05.cp` (from SMEM) or `tcgen05.st
+15932	10,13	1. **In PTX templates, `$0` is the output, not the first input**.    When writing `mma.sync ... {$0..$3}, {$4..$7}, {$8,$9}, {$10..$13}`, you must count operands in D-A-B-C order.
+15941	10	10. **`v4.f32` must use `atom.global.add.v4.f32`** to hit the true vectorized atomic on SM90+; otherwise, PTX will split it into 4 separate operations.
+15987	1024	mbar_array = MbarrierArray(     barrier_storage=ptr,     num_stages=4,     agent=(PipelineOp.TmaLoad, CooperativeGroup(Agent.ThreadBlock)),  tx_count=1024 # bytes )
+15989	15	Hardware-managed named barrier (ID 0-15):
+16044	12.9,575.51,03	**Platform requirements:** Linux x86_64, Python 3.10-3.13, NVIDIA Driver ≥ 575.51.03, CUDA Toolkit 12.9+
+16068	000000	"@cute.jit def add_dynamic(b: cutlass.Float32):     a = cutlass.Float32(2.0)     result = a + b     print(""[meta]"", result)             # <Float32 proxy>     cute.printf(""[gpu] %f\n"", result)   # 7.000000"
+16069	000000	"@cute.jit def add_const(b: cutlass.Constexpr):     a = 2.0     result = a + b  print(""[meta]"", result) # 7.0 (compilation)     cute.printf(""[gpu] %f\n"", result)   # 7.000000"
+16098	20,30	"a = torch.randn(30, 20, 32, device=""cpu"") foo(a) # automaticconversion, layout ( leading dim stride=1)"
+16112	1024	@cute.struct class Storage:     mbarA: cute.struct.MemRange[cutlass.Int64, num_stages]     dataA: cute.struct.Align[cute.struct.MemRange[cutlass.Float32, size_a], 1024]
+16281	2017	**CUDA Template Abstractions for Linear Algebra Subroutines** — an open-source library released by NVIDIA in 2017, serving as the underlying implementation paradigm reference for cuBLAS/cuDNN.
+16290	12.5	CUTLASS primitives are highly efficient. Device-wide GEMM kernels built from them achieve near-optimal theoretical peak throughput utilization. CUTLASS 3.8 achieves high percentages of theoretical peak utilizat
+16291	2024	Introduced in CUTLASS 3.0 (2024) as a major new capability for describing and manipulating tensors of threads and data:
+16307	2025	CuTe DSL is currently in **public beta**, with general availability planned for **late summer 2025**.
+16380	59	Example 59 demonstrates a CuTe-based Ampere 3D convolution kernel that supports both dense and gather/scatter modes.
+16478	72	   - `(3,6,2,8) / 72 => (1,1,1,4)`
+16658	88,77	CUTLASS provides reference implementations of Fused Multi-Head Attention (FMHA) for two generations of architectures: Hopper (SM90, example 88) and Blackwell (SM100, example 77), covering forward inference (con
+16729	77	Example 77 includes a complete MLA inference kernel (`sm100_fmha_mla_tma_warpspecialized.hpp`), with the following key features:
+16779	11,15,3333,12,14,13,4444	Warp assignment: 0x12'3333'3333'4444   Warps  0-3: Reduce (4 warps)   Warps  4-11: Compute (8 warps, softmax/correction)   Warp   12: MMA   Warp   13: Load   Warp 14-15: Empty (donate regs)
+16848	256,4096	m=128, n=128, k=4096, 16 partitions -> 16 batches, k=256 -> reduction 16 128x128
+16938	13	// UMMA Descriptor bit a_format_ : 3, // bit [7,10) - A b_format_ : 3, // bit [10,13) - B
+17090	31	# returns Tuple[Int32, Int32, Int32] or Int32 tidx = thread_idx()       # (x, y, z) bid = block_idx()         # (x, y, z) lid = lane_idx()          # 0-31 wid = warp_idx()          # warp index within CTA cid =
+17138	255	warpgroup_reg_alloc(reg_count=128)     # Allocate 128 registers warpgroup_reg_dealloc(reg_count=64)    # Release 64 registers setmaxregister_increase(reg_count=255) # Increase limit setmaxregister_decrease(reg_

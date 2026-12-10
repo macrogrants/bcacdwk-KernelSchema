@@ -1,0 +1,101 @@
+scope	operand_or_field	model_value_and_units
+哪些变换只重排现有元素	broadcast、concat、gather、reshape、scatter、select、slice、transpose	重排坐标时模型保留每个元素的数据格式。通过 layout 变化或搬运实现时，另核实际地址映射和事务宽度。
+模型将哪些链归到同一种停顿	cp_async_bulk_tensor、tma_gather_scatter、vectorized_ldst	串行步数 1；停顿归类 long_scoreboard
+模型将哪些链归到同一种停顿	activation_math	关联指令 ex2.approx.f32、fma.rn.f32；串行步数 1；停顿归类 wait
+模型将哪些链归到同一种停顿	atomics	关联指令 atom.global.add.f32；串行步数 1；停顿归类 long_scoreboard
+模型将哪些链归到同一种停顿	cluster_dsmem	串行步数 1；停顿归类 barrier
+模型将哪些链归到同一种停顿	cvt_quant	关联指令 cvt.rn.bf16x2.f32；串行步数 1；停顿归类 short_scoreboard
+模型将哪些链归到同一种停顿	dequant_bitops	关联指令 prmt.b32、lop3.b32、mul.f16x2；串行步数 1；停顿归类 short_scoreboard
+模型将哪些链归到同一种停顿	mma_sync_ldmatrix	关联指令 mma.sync.m16n8k16；串行步数 1；停顿归类 wait
+模型将哪些链归到同一种停顿	packed_half_math	关联指令 fma.rn.f16x2；串行步数 1；停顿归类 short_scoreboard
+模型将哪些链归到同一种停顿	tcgen05_cp	关联指令 tcgen05.cp；串行步数 1；停顿归类 long_scoreboard
+模型将哪些链归到同一种停顿	tcgen05_mma	关联指令 tcgen05.mma.block_scale；串行步数 1；停顿归类 wait
+模型将哪些链归到同一种停顿	warp_reduction	关联指令 shfl.sync.bfly.b32；串行步数 5；停顿归类 barrier
+从整核机制追到哪些指令族	TMEM 生命周期	tcgen05_alloc、tcgen05_dealloc、tcgen05_relinquish、tmem-lifecycle、tcgen05_ld、tcgen05_st
+从整核机制追到哪些指令族	async 搬运/流水	cp_async_bulk_tensor、cp_async_legacy、tcgen05_cp、mbarrier
+从整核机制追到哪些指令族	占用率/寄存器	setmaxnreg、special_registers
+从整核机制追到哪些指令族	同步(子集/栅栏)	named_barrier、mbarrier、fence、elect_sync、tcgen05_commit、tcgen05_wait、tcgen05_fence
+从整核机制追到哪些指令族	缓存/驻留	cache_control
+从整核机制追到哪些指令族	调度/负载均衡	persistent_sched、special_registers
+从整核机制追到哪些指令族	跨SM协作	cluster_dsmem
+某个算子动作应优先查什么指令	reduce、scan、topk	warp_reduction
+某个算子动作应优先查什么指令	broadcast	cluster_dsmem
+某个算子动作应优先查什么指令	gather	tma_gather_scatter
+某个算子动作应优先查什么指令	matmul	tcgen05_mma
+某个算子动作应优先查什么指令	scatter	atomics
+某个算子动作应优先查什么指令	select	dequant_bitops
+同一动作可能由哪些实际机制实现	concat、reshape、slice、transpose	ldmatrix/stmatrix/movmatrix (寄存器转置)（layout）；smem swizzle 布局（layout）；TMA swizzle（layout）；tcgen05.shift (TMEM 行移)（layout）；(view, 常为免费)（layout）
+同一动作可能由哪些实际机制实现	broadcast	DSMEM multicast (cluster)（memory）；TMA multicast（memory）；向量化复制 ld（memory）
+同一动作可能由哪些实际机制实现	gather	cp.async.bulk.tensor.tile::gather4（memory）；ld.global.v4 (索引向量化)（memory）；cp.async.ca/.cg (LDGSTS)（memory）
+同一动作可能由哪些实际机制实现	matmul	tcgen05.mma (kind by dtype; cta_group 1/2; block_scale)（compute）；mma.sync + ldmatrix (warp级)（compute）；跨代 MMA 选择（compute）
+同一动作可能由哪些实际机制实现	reduce	redux.sync / shfl.sync 树 (sum)（compute）；red/atom.sum (跨CTA)（compute）；bar.red / 命名 barrier 块级规约（compute）
+同一动作可能由哪些实际机制实现	scan	shfl 前缀扫描 / 顺序递推（compute）
+同一动作可能由哪些实际机制实现	scatter	cp.reduce.async.bulk（memory）；red.global.add (scatter-add)（compute）
+同一动作可能由哪些实际机制实现	select	lop3/prmt 掩码（compute）；selp/slct 谓词选择（compute）
+同一动作可能由哪些实际机制实现	topk	shfl/vote/match.sync 选择（compute）
+SASS 名在模型中如何归类	BFE、BFI、FLO、IADD、IADD3、IMAD、IMNMX、IMUL、ISETP、LEA、LOP、LOP3、POPC、PRMT、SEL、SHF、SHL、SHR	int
+SASS 名在模型中如何归类	CS2R、LDC、LDCU、LDL、MOV、P2R、PLOP3、R2P、R2UR、REDUX、S2R、S2UR、STL、UMOV、VOTE	misc
+SASS 名在模型中如何归类	DADD、DFMA、DMUL、F2F、F2FP、F2I、FADD、FFMA、FMNMX、FMUL、FSETP、HADD2、HFMA2、HMUL2、I2F	fp
+SASS 名在模型中如何归类	BRA、BREAK、BRX、BSSY、BSYNC、CALL、CCTL、EXIT、JMP、JMX、KILL、NOP、RET、YIELD	control
+SASS 名在模型中如何归类	ATOMG、LDG、LDGDEPBAR、LDGSTS、RED、STG、TMA、TMAPF、UBLKCP、UTMALDG	mem_global
+SASS 名在模型中如何归类	ARRIVE、BAR、DEPBAR、ELECT、ERRBAR、MEMBAR、WARPSYNC	sync
+SASS 名在模型中如何归类	BMMA、HMMA、IMMA、OMMA、TCGEN、UTCGEN、UTCOMMA	tensor
+SASS 名在模型中如何归类	ATOMS、LDS、LDSM、STS、STSM	mem_shared
+SASS 名在模型中如何归类	LDTM、STTM	mem_tmem
+SASS 名在模型中如何归类	MUFU	mufu
+模型怎样标记寄存器目的	ARRIVE、ATOMS.CAS、BAR、BMMA、BRA、BREAK、BRX、BSSY、BSYNC、CALL、CCTL、DEPBAR、ERRBAR、EXIT、HMMA、IMMA、JMP、JMX、KILL、LDGSTS、MEMBAR、NOP、OMMA、RED、RET、STG、STL、STS、STSM、STTM、TCGEN、TMA、TMAPF、UBLKCP、UTCOMMA、UTMALDG、WARPSYNC、YIELD	no_reg_dst
+模型怎样标记寄存器目的	PT、RZ、UPT、URZ	always_zero_reg
+block-scale 工况的占用与发射	sf_read_contends_with_accumulator_read	False
+block-scale 工况的占用与发射	sf_tmem_footprint_cols	4 col
+block-scale 工况的占用与发射	throughput_at_M128N128K64	64.0 cyc_per_mma
+能力布尔值能回答到什么层次	block_scaled_mma	True
+能力布尔值能回答到什么层次	cluster_cga	True
+能力布尔值能回答到什么层次	cluster_launch_control	True
+能力布尔值能回答到什么层次	cta_group_2	True
+能力布尔值能回答到什么层次	decompression_engine	True
+能力布尔值能回答到什么层次	dsmem	True
+能力布尔值能回答到什么层次	mma_sync_legacy	True
+能力布尔值能回答到什么层次	setmaxnreg	True
+能力布尔值能回答到什么层次	sparse_mma_2of4	True
+能力布尔值能回答到什么层次	tcgen05_mma	True
+能力布尔值能回答到什么层次	tma_engine	True
+能力布尔值能回答到什么层次	wgmma_legacy	False
+描述符与公式模型的输入	operand_skeleton	[d-tmem], A, b-desc, idesc, <mask/scale>, enable-input-d
+描述符与公式模型的输入	peak_tflops_per_precision	原条目没有标量结果
+同一份代码的格式、scale 与吞吐口径	bf16	tflops 2290.0 TFLOPS；value_bits 16 bit
+同一份代码的格式、scale 与吞吐口径	fp16	tflops 2290.0 TFLOPS；value_bits 16 bit
+同一份代码的格式、scale 与吞吐口径	fp32	tflops 原条目没有标量结果 TFLOPS；value_bits 32 bit
+同一份代码的格式、scale 与吞吐口径	fp6	tflops 4581.0 TFLOPS；value_bits 6 bit
+同一份代码的格式、scale 与吞吐口径	fp8	tflops 4581.0 TFLOPS；value_bits 8 bit
+同一份代码的格式、scale 与吞吐口径	fp8_e4m3	tflops 4581.0 TFLOPS；value_bits 8 bit
+同一份代码的格式、scale 与吞吐口径	fp8_e5m2	tflops 4581.0 TFLOPS；value_bits 8 bit
+同一份代码的格式、scale 与吞吐口径	int8	scale 32-bit f32 / tensor；value_bits 8 bit
+同一份代码的格式、scale 与吞吐口径	mxfp4	scale 8-bit e8m0 / 32 个元素；tflops 9164.0 TFLOPS；value_bits 4 bit
+同一份代码的格式、scale 与吞吐口径	nvfp4	scale 8-bit fp8_e4m3 / 16 个元素；32-bit f32 / tensor；tflops 9164.0 TFLOPS；value_bits 4 bit
+同一份代码的格式、scale 与吞吐口径	tf32	tflops 1146.0 TFLOPS；value_bits 32 bit
+只计算裸 payload 的字节	bf16	2.0 B/elem
+只计算裸 payload 的字节	fp16	2.0 B/elem
+只计算裸 payload 的字节	nvfp4	0.5 B/elem
+只计算裸 payload 的字节	tf32	4.0 B/elem
+无更具体模型时采用的指令类延迟	control	4.0
+无更具体模型时采用的指令类延迟	fp	8.0
+无更具体模型时采用的指令类延迟	int	6.0
+无更具体模型时采用的指令类延迟	mem_global	400.0
+无更具体模型时采用的指令类延迟	mem_shared	30.0
+无更具体模型时采用的指令类延迟	mem_tmem	80.0
+无更具体模型时采用的指令类延迟	misc	6.0
+无更具体模型时采用的指令类延迟	mufu	40.0
+无更具体模型时采用的指令类延迟	sync	50.0
+无更具体模型时采用的指令类延迟	tensor	512.0
+scale 和 payload 分别占什么空间	fp8_e4m3	block_shape 128x128；sf_per_block_bytes 1；typical_overhead_pct 0.78
+scale 和 payload 分别占什么空间	note	出处 Pedersen 2026
+scale 和 payload 分别占什么空间	nvfp4	block_shape 128x64；sf_per_block_bytes 512；typical_sf_blocks_per_tile 12
+tcgen05 的吞吐候选必须匹配乘数和供数路径	bf16_to_fp32	2291 TFLOPS
+tcgen05 的吞吐候选必须匹配乘数和供数路径	fp16_to_fp32	2291
+tcgen05 的吞吐候选必须匹配乘数和供数路径	fp4_e2m1_dense	4582
+tcgen05 的吞吐候选必须匹配乘数和供数路径	fp4_nvfp4_mxf4_blockscale	9164
+tcgen05 的吞吐候选必须匹配乘数和供数路径	fp64_via_dmma	1.1
+tcgen05 的吞吐候选必须匹配乘数和供数路径	fp6_e2m3	3945
+tcgen05 的吞吐候选必须匹配乘数和供数路径	fp8_e4m3_to_fp32	4581
+tcgen05 的吞吐候选必须匹配乘数和供数路径	int8_to_int32	原条目没有标量结果
+tcgen05 的吞吐候选必须匹配乘数和供数路径	tf32_to_fp32	1146

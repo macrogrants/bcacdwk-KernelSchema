@@ -1,0 +1,16 @@
+## 固定实现如何使用 stages
+
+按实际源文件核对调用条件。归约子组、库内部缺省 SM 数、工作负载资源估算与真实设备查询分别使用。工程注释和源码分支各保留自身证据层。
+
+| 条件和事实 | 证据类型或适用范围 | 固定修订的出处或编译结果 |
+|---|---|---|
+| <a id="impl-9546ca9e7e6a"></a>hd_padded=16 推出 52 stages 会超过 227 KB；实现按每 stage 的 KV 大小与余量取商，并把 stage 数截到 32。hd_padded≥32 时源注释给至多 26。 | 作者对该实现的说明 | [flash_fwd_sm100.py L350](https://github.com/Dao-AILab/flash-attention/blob/6f644f9eb89c0572887986187cb0efca285a50f5/flash_attn/cute/flash_fwd_sm100.py#L350) |
+| <a id="impl-ca4cc070bc3d"></a>SM120 的 tile 表按 99 KB SMEM 配置选择。 | 作者对该实现的说明 | [interface.py L461](https://github.com/Dao-AILab/flash-attention/blob/5301a359f59ef8fa10f211618d9f7a69716a8898/flash_attn/cute/interface.py#L461) · [interface.py L529](https://github.com/Dao-AILab/flash-attention/blob/6f644f9eb89c0572887986187cb0efca285a50f5/flash_attn/cute/interface.py#L529) |
+| <a id="impl-ea568b7d2863"></a>SM120 此路径使用 SM80 MMA，按 99 KB SMEM、128 threads（四 warp）布置。 | 作者对该实现的说明 | [interface.py L1006](https://github.com/Dao-AILab/flash-attention/blob/5301a359f59ef8fa10f211618d9f7a69716a8898/flash_attn/cute/interface.py#L1006) · [interface.py L1364](https://github.com/Dao-AILab/flash-attention/blob/6f644f9eb89c0572887986187cb0efca285a50f5/flash_attn/cute/interface.py#L1364) |
+| <a id="impl-8cdb69c84f8e"></a>SM12x 宽度≥32 的分支对 16K/32K/64K/128K 元素分别选 cluster 1/2/4/8，以满足 99 KB 预算。 | 作者对该实现的说明 | [cross_entropy.py L57](https://github.com/Dao-AILab/quack/blob/0735c7d47572bff49b334d5edf35731dffbd2465/quack/cross_entropy.py#L57) · [softmax.py L54](https://github.com/Dao-AILab/quack/blob/0735c7d47572bff49b334d5edf35731dffbd2465/quack/softmax.py#L54) |
+| <a id="impl-d7ed2a54ccfc"></a>SM12x 的 residual 配置对 FP32 采用更保守的 cluster 阈值以控制共享存储。 | 作者对该实现的说明 | [rmsnorm_config.py L65](https://github.com/Dao-AILab/quack/blob/0735c7d47572bff49b334d5edf35731dffbd2465/quack/rmsnorm_config.py#L65) |
+| <a id="impl-71c1adfa0846"></a>Blackwell、FP32 且 N≥64K 时，4 个 SMEM stage 将双倍于 2 个 stage 的缓冲推过 227 KB；此 autotune 只尝试 2、3。 | 作者对该实现的说明 | [rmsnorm_config.py L294](https://github.com/Dao-AILab/quack/blob/0735c7d47572bff49b334d5edf35731dffbd2465/quack/rmsnorm_config.py#L294) |
+| <a id="impl-a79bc3ecfebd"></a>FP32 backward 需两份共享张量，因此 SM12x 的 99 KB 路径收紧 cluster 门槛。 | 作者对该实现的说明 | [softmax.py L238](https://github.com/Dao-AILab/quack/blob/0735c7d47572bff49b334d5edf35731dffbd2465/quack/softmax.py#L238) |
+| <a id="impl-16ba4113b7f5"></a>d_chunk=256 使每个 stage 字节数加倍，A 的 stages 从 3 改成 2，以把 shared 预算控制在 228 KB 内。 | 作者对该实现的说明 | [_dkdv_d384_sm90.py L140](https://github.com/xlite-dev/ffpa-attn/blob/3f960c618b80a447061039c6397b095b311b8e0d/src/ffpa_attn/cute/_dkdv_d384_sm90.py#L140) · [_dkdv_d512_sm90.py L130](https://github.com/xlite-dev/ffpa-attn/blob/3f960c618b80a447061039c6397b095b311b8e0d/src/ffpa_attn/cute/_dkdv_d512_sm90.py#L130) |
+| <a id="impl-908dc324c80d"></a>该分支先用 128 KiB 最小 shared 容量筛出可把 chunk 加宽的设备，举 A100 约 164 KB、server Blackwell/Hopper 约 228 KB 为例。 | 作者对该实现的说明 | [_utils.py L64](https://github.com/xlite-dev/ffpa-attn/blob/3f960c618b80a447061039c6397b095b311b8e0d/src/ffpa_attn/cute/_utils.py#L64) |
+| <a id="impl-5b38b0b10046"></a>部署选保守 chunk 的 SM89/86/120/121 与可加宽的 SM90/100/103/110 分开；L20 backward 的较宽选择在作者微测约慢 45%。 | 固定源中的构建或调用条件 | [_utils.py L263](https://github.com/xlite-dev/ffpa-attn/blob/3f960c618b80a447061039c6397b095b311b8e0d/src/ffpa_attn/cute/_utils.py#L263) |

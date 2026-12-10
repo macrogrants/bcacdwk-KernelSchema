@@ -1,0 +1,71 @@
+\begingroup%
+\def\baselinestretch{1}%
+\definecolor{D09Blue}{HTML}{3478B8}%
+\definecolor{D09Teal}{HTML}{27877F}%
+\definecolor{D09Amber}{HTML}{C58B28}%
+\definecolor{D09Ink}{HTML}{243447}%
+\definecolor{D09PaleBlue}{HTML}{F0F6FC}%
+\definecolor{D09PaleAmber}{HTML}{FFF8E8}%
+\begin{tikzpicture}[
+  x=1mm, y=1mm,
+  card/.style={draw, fill=white, rounded corners=2mm, line width=.75pt,
+    inner xsep=2.5mm, inner ysep=2.6mm, outer sep=.4pt, align=flush center,
+    text=D09Ink, font=\fontsize{9.5}{12.5}\selectfont},
+  group box/.style={draw, rounded corners=2.5mm, line width=.7pt,
+    inner sep=0pt, outer sep=.4pt},
+  group title/.style={inner sep=0pt, text=D09Ink, align=flush center,
+    font=\bfseries\fontsize{10}{12.5}\selectfont},
+  edge text/.style={fill=white, inner xsep=1mm, inner ysep=.5mm, align=flush center,
+    text=D09Ink, font=\fontsize{9}{12.5}\selectfont},
+  flow/.style={draw=D09Ink, line width=.7pt, rounded corners=1.8mm,
+    -{Latex[length=2.5mm,width=1.6mm]}},
+  schema flow/.style={flow, draw=D09Blue, line width=.9pt,
+    -{Latex[length=3mm,width=2mm]}}
+]
+\node[group title] at (0,17) {原生 AKA：单层混合循环，缺少高层设计约束};
+\node[group title] at (0,-48)
+  {两阶段解耦：Planner 负责压缩态设计，Coder 负责解压与实现};
+
+\node[card, draw=D09Amber, minimum width=42mm, minimum height=18mm] (o1) at (-55,0)
+  {从零开始 / 基于已有 SOTA};
+\node[card, draw=D09Amber, minimum width=46mm, minimum height=18mm] (o2) at (0,0)
+  {单一 Episode 内混合迭代\\
+   策略、代码与编译排错交织};
+\node[card, draw=D09Amber, minimum width=46mm, minimum height=18mm] (o3) at (55,0)
+  {验证与晋升判定\\
+   易因实现受阻\\
+   放弃正确方向};
+
+\node[card, draw=D09Blue, minimum width=51mm, minimum height=24mm] (n1) at (-48,-71)
+  {Planner 维护 Schema\\
+   Design / Extract 生成初版\\
+   Optimize 分层演进};
+\node[card, draw=D09Teal, minimum width=55mm, minimum height=24mm] (n2) at (48,-71)
+  {Coder 维护 Kernel（基于 AKA）\\
+   Implement 将 Schema 解压为代码\\
+   内部处理编译与工程细节};
+
+\begin{scope}[on background layer]
+  \node[group box, draw=D09Amber, fill=D09PaleAmber,
+    fit={(-81,23) (81,-25)}] (old) {};
+  \node[group box, draw=D09Blue, fill=D09PaleBlue,
+    fit={(-81,-41) (81,-88)}] (new) {};
+\end{scope}
+
+\draw[flow] (o1) -- (o2);
+\draw[flow] (o2) -- (o3);
+\coordinate (retry) at (0,-18);
+\draw[flow, draw=D09Amber] (o3.south) -- (o3.south |- retry)
+  -- node[edge text, fill=D09PaleAmber] {缺少方向的重试} (retry) -- (o2.south);
+
+\coordinate (schema) at (0,-65);
+\coordinate (evidence) at (0,-77);
+\draw[schema flow] (n1.east |- schema) --
+  node[edge text, fill=D09PaleBlue] {下发 Schema\\限定方向与边界} (n2.west |- schema);
+\draw[schema flow, draw=D09Teal] (n2.west |- evidence) --
+  node[edge text, fill=D09PaleBlue] {回传实测结果\\不含编译排错细节} (n1.east |- evidence);
+
+\draw[flow, draw=D09Blue, dash pattern=on 2.6pt off 2pt] (old.south) --
+  node[edge text, right=2mm] {引入 Kernel Schema，拆分职责} (new.north);
+\end{tikzpicture}%
+\endgroup%

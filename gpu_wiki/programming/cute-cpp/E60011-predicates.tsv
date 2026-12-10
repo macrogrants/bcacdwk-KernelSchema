@@ -1,0 +1,28 @@
+operation	rule	condition	outcome	implementation
+EleShapePerPatial	真 / 假的类型	platform::is_same<Element,float>::value	MatrixShape<2,2> / MatrixShape<1,4>	mma_accum_lambda_iterator / mma_tensor_op_tile_iterator_sm70
+EleShapePerPatial	真 / 假的类型	platform::is_same<ElementAccumulator,float>::value	MatrixShape<2,2> / MatrixShape<1,4>	epilogue_direct_store
+ElementAcc	真 / 假的类型	platform::is_same_v<EpilogueFusionParams::ElementAcc,double>	double / float	conv
+ElementActBlockScaled	真 / 假的类型	IsSM120	\ std::conditional_t<IsMXFPX,mx_float8_t<ElementAct>,\ nv_float4_t<ElementAct>> / \ tuple<ElementAct,ElementSF>	moe_gemm_tma_ws_launcher
+ElementBCollectiveInfo	真 / 假的类型	hasZero(QuantOp)	PackedScaleZero / PackedScale	fpA_intB_launcher_sm90
+ElementO	真 / 假的类型	!Split	Element / ElementAccum	flash_fwd_kernel
+ElementSFD	真 / 假的类型	epilogue_scalefactor_generation	ThreadEpilogueOp::ElementBlockScaleFactor / void	grouped_gemm_operation_3x
+ElementWeightBlockScaled	真 / 假的类型	IsSM120	\ std::conditional_t<IsMXFPX,mx_float4_t<ElementWeight>,\ nv_float4_t<ElementWeight>> / \ tuple<ElementWeight,ElementSF>	moe_gemm_tma_ws_launcher
+Epilogue	真 / 假的类型	platform::is_same<LayoutC,layout::RowMajor>::value	RegularEpilogue / Affine2Epilogue	default_gemm
+Epilogue1SM	真 / 假的类型	NoSmemEpilogue	epilogue::BlockwiseNoSmemWarpSpecialized1Sm / epilogue::TmaWarpSpecialized1Sm	sm100_gemm_f8_f8_f8_tensor_op_f32_blockwise
+Epilogue2SM	真 / 假的类型	NoSmemEpilogue	epilogue::BlockwiseNoSmemWarpSpecialized2Sm / epilogue::TmaWarpSpecialized2Sm	sm100_gemm_f8_f8_f8_tensor_op_f32_blockwise
+EpilogueElementC	真 / 假的类型	IsSM120	ElementCSafe / ElementC	moe_gemm_tma_ws_launcher
+EpilogueSubTile	真 / 假的类型	\ ArchTag::kMinComputeCapability == 100 && IsFP4 && CTA_N_ == 256	\ Shape<_128,_64> / epilogue::collective::EpilogueTileAuto	moe_gemm_tma_ws_launcher
+EpilogueTensorOp	真 / 假的类型	IsBlackwell && IsBlockScaled	\ arch::OpClassBlockScaledTensorOp / \ arch::OpClassTensorOp	moe_gemm_tma_ws_launcher
+LayoutSFD	真 / 假的类型	epilogue_scalefactor_generation	ThreadEpilogueOp::GmemLayoutTagScalefactor / LayoutD	grouped_gemm_operation_3x
+RegisterElementC	真 / 假的类型	IsDirectS2R	ElementCompute / SmemElementC	sm100_epilogue_array_planar_complex_tma_warpspecialized / sm100_epilogue_array_tma_warpspecialized / sm90_epilogue_tma_warpspecialized
+RegisterElementD	真 / 假的类型	!IsDirectR2S	ElementCompute / SmemElementD	sm100_epilogue_array_tma_warpspecialized / sm90_epilogue_array_tma_warpspecialized
+ShapeLSEPacked	真 / 假的类型	!PackGQA	Shape<int32_t,int32_t,int32_t,int32_t> / Shape<Shape<int32_t,int32_t>,int32_t,int32_t,int32_t>	epilogue_fwd
+ShapeOPacked	真 / 假的类型	!PackGQA	ShapeO / Shape<Shape<int32_t,int32_t>,int32_t,int32_t,int32_t,int32_t>	epilogue_fwd
+StrideLSEPacked	真 / 假的类型	!PackGQA	StrideLSE / Stride<Stride<int64_t,_1>,int64_t,int64_t,int64_t>	epilogue_fwd
+StrideOPacked	真 / 假的类型	!PackGQA	StrideO / Stride<Stride<int64_t,int64_t>,_1,int64_t,int64_t,int64_t>	epilogue_fwd
+epilogue_tensor_broadcast · BiasStride	真 / 假的类型	PerColumnBias	Stride<_0,_1,_0> / Stride<_1,_0,_0>	epilogue_tensor_broadcast
+sm100_epilogue_array_nosmem（EpilogueTile_） · GmemElementC	真 / 假的类型	is_void_v<ElementC>	ElementD / ElementC	default_epilogue / sm100_epilogue_array_nosmem
+sm100_epilogue_array_planar_complex_tma_warpspecialized · SmemElementC	真 / 假的类型	is_void_v<ElementC>	ElementD / ElementC	sm100_epilogue_array_planar_complex_tma_warpspecialized
+sm100_epilogue_array_planar_complex_tma_warpspecialized（EpilogueTile_） · TensorStorage	真 / 假的类型	not is_source_supported or ReuseSmemC	TensorStorageWithoutC / TensorStorageWithC	sm100_epilogue_array_planar_complex_tma_warpspecialized
+void @ 61_hopper_gemm_with_topk_and_softmax · ElementC	真 / 假的类型	is_void_v<Conv::ConvKernel::ElementC>	Conv::ConvKernel::ElementD / Conv::ConvKernel::ElementC	testbed_conv
+void @ 61_hopper_gemm_with_topk_and_softmax · ElementC	真 / 假的类型	std::is_void_v<Gemm::GemmKernel::ElementC>	Gemm::GemmKernel::ElementD / Gemm::GemmKernel::ElementC	gemm_testbed_3x_planar_complex

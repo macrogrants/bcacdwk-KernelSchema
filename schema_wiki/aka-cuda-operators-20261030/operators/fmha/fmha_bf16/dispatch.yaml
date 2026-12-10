@@ -1,0 +1,107 @@
+designs:
+  root:
+    method: Specialized TMA and MMA lead warps stream KV into a tcgen05 CTA while softmax warps update TMEM and write normalized BF16 output
+    workload: D128 prefill, encoded KV maps, one split, a 128-row tile and enough work to justify tensor cores
+  split_kv_prefill:
+    method: Independent tcgen05 CTAs publish FP32 chunk outputs and row statistics, then a second launch merges split contributions
+    workload: Underfilled D128 prefill grid with 2..64 splits and encoded KV tensor maps
+  tc_prefill_cpasync:
+    method: An unspecialized CTA runs tcgen05 prefill with cp.async paging, one issuing thread and CTA-wide synchronization per stage
+    workload: D64 NT128 prefill with one split, no KV maps and enough tiles to miss the specialized NH4 admission gate
+  mma_sync_decode:
+    method: Warp MMA handles 16 packed rows per tile and publishes split statistics for a separate combine
+    workload: D128 decode with multiple splits, long KV for tensor maps and splits*16*dv>24576
+changes:
+  double_rows:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Decomposition
+        - DESIGN.Tile_pipeline::MAIN
+    workload: D128 NT64, unsplit, no left window and (total_m//256+batch)*kv_heads>=SMs with tiles<=65535
+    details:
+      - DH2 pairs two 128-row halves on the same KV stream. Double Q and independent S/P/O barriers, increase softmax warps 4 to 8, threads 192 to 320, TMEM 256 to 512 columns, MINB 2 to 1 and shared memory to 133760 bytes. grid.y nearly halves. Optional DH2 splits combine 128-row halves.
+      - 'Fixed cases 1/7 use DH2. Windowed prefill is excluded: all-masked leading stages can change lazy rescaling by tile geometry. Source range sweep reports 1..2 BF16 output ULP and LSE drift.'
+  tile_order:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Mapping
+        - DESIGN.Work_schedule::MAIN.Schedule
+    workload: tcgen05 launch order or very large tile count
+    details: Default reverses tc tile order. GRIDORDER=2 puts tile on grid.x, KV head on y. Default TILE_FOLD folds y into z only above 65535 tiles. Contract upper bounds are 2080/1056/16416 tiles for M tiles 128/256/16, so fold=1. Warp MMA uses blockIdx.y directly with neither fold nor reversal.
+  tile_geometry:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Decomposition
+        - DESIGN.Tile_pipeline::MAIN
+    workload: Other equal Q/V head dimensions on specialized prefill
+    details:
+      - (D,NT,MINB)=(64,64,2),(64,128,1),(256,64,1), all with 192 threads. TMEM needs 2*NT+D columns, rounded to 256 or 512. Shared includes 128*DH*D*2 Q, SB*2*NT*D*2 KV, 128 barrier bytes, exchange tail and NT*4 page bytes. Default SB=2, DH2 experiments allow 3/4.
+      - The exchange tail is 2304 bytes for D>=128 or an eight-warp path, 4352 for NH4, and zero otherwise. The page table follows it.
+      - D64 starts NT128. Switch to 64 if no left window and estimated keys per split>=2048, retaining split count. Fixed cases 4/0/6 witness the three tuples respectively.
+  fused_decode:
+    type: local
+    baselines:
+      mma_sync_decode:
+        - DESIGN.Work_schedule::Flow.Launch
+        - DESIGN.Work_schedule::COMBINE
+        - DESIGN.Tile_pipeline::MAIN
+    workload: M tile 16 and multiple splits with splits*16*dv<=24576
+    details: After partial writes each CTA fences, synchronizes and increments its tile/head counter. The active-1 winner combines all rows/channels in-kernel, reuses drained KV storage and resets the slot. An abandoned launch between arrival and reset can corrupt later winner selection.
+  direct_output:
+    type: local
+    baselines:
+      split_kv_prefill:
+        - DESIGN.Work_schedule::Flow.Launch
+        - DESIGN.Work_schedule::COMBINE
+        - DESIGN.Tile_pipeline::MAIN
+      mma_sync_decode:
+        - DESIGN.Work_schedule::Flow.Launch
+        - DESIGN.Work_schedule::COMBINE
+        - DESIGN.Tile_pipeline::MAIN
+    workload: Host splits_ub=1
+    details: Remove partial O/m/l allocation, producer trigger and combine. MAIN folds sink and writes O/LSE directly. With splits_ub>1 an item having only one active chunk still uses the partial protocol. Only disabled TAILSPLIT can bypass combine per tile.
+  split_plan:
+    type: parameter
+    baselines:
+      split_kv_prefill:
+        - DESIGN.Work_schedule::MAIN.Decomposition
+        - DESIGN.Work_schedule::COMBINE
+      mma_sync_decode:
+        - DESIGN.Work_schedule::MAIN.Decomposition
+        - DESIGN.Work_schedule::COMBINE
+    workload: Decode or prefill grid below the launch target
+    details:
+      - base=tiles_ub*kv_heads, tiles_ub=total_m//m_tile+batch. Decode target is 4*SMs when base<32, otherwise 240 for D64 or 2*SMs. Causal/noncausal tc targets are SMs/2*SMs respectively. Causal fill wants floor((2*SMs+base//2)/base), other paths ceil(target/base).
+      - Clamp by max(1,max_kv//(2*NT)), max(1,max_kv//512) and cap64. At base<=2 decode wavefill raises cap to min(128,max(64,ceil(SMs/base))). Device floor survives only if tiles_ub*min(splits,ceil(eff/floor_keys))>=SMs.
+      - combine_z=min(64,max(ceil(nch/8),min(ceil(2*SMs/base),nch))), nch=ceil(m_tile*dv/1024). Rectangular tail slices may perform no output work. Fixed case 9 has five z slices with slice four idle even on a full tile. Only fixed decode case 2 retains floor_keys=1280.
+  kv_copy:
+    type: local
+    baselines:
+      mma_sync_decode: DESIGN.Tile_pipeline::MAIN
+      root: DESIGN.Tile_pipeline::MAIN
+      split_kv_prefill: DESIGN.Tile_pipeline::MAIN
+    workload: Short decode, unavailable KV maps or a compatible nonspecialized launch
+    details:
+      - TMA loads page-aligned boxes of min(NT,page_size) rows with mbarrier byte counts. cp.async gathers 16 bytes, closes separate K/V groups even when empty and waits at depth two on the same SW128 layout. Decode encodes maps only when max_kv>=8*NT. The four fixed decode cases used maps.
+      - tc_prefill_cpasync already embodies the separate single-role cp.async body. A failed specialized map can change the concrete kernel as well as the transfer protocol.
+  unspecialized_split:
+    type: combination
+    baselines:
+      tc_prefill_cpasync: DESIGN.Tile_pipeline::MAIN
+      split_kv_prefill:
+        - DESIGN.Work_schedule::MAIN
+        - DESIGN.Work_schedule::COMBINE
+    workload: D64 NT128 prefill with multiple splits, windowed or estimated chunk<2048
+    details: Use the unspecialized pipe, gate split<active, write FP32 partials at padded split stride round_up(splits,4), then invoke the registered combine. Batch1,q512,kv8192,H8/KVH2 causal gives 17 tiles, base34, want9 and estimated chunk881 at 148 SMs. No fixed case sampled this combination.
+code_selects:
+  - details:
+      - 'Eligibility requires an available tc library, equal D/V in {64,128,256} and total_m=total_q*group>64*batch. Missing build/init/ABI selects warp MMA: M16 for total_m<=64*batch else M64 prefill. Slot/shape caches only save host setup. The caller''s workspace and enable_pdl are ignored.'
+      - Compute split_plan before D64 NT switch and DH2. Accept an encoded specialized KV path when its map/flags permit. rc_enc failure clears the maps and selects cp.async/non-specialized main8 as applicable. Slow unsupported arguments raise. Capture defaults off.
+      - D64 NT128 NH4 map gate needs one split and tiles*kv_heads<=2*SMs. The launcher tests NH1 before NH4. At D128 split NT64 NH1/CSPLIT win before TLSEL. At D256 CSPLIT eligibility suppresses TLSEL in host flags. Default TLSEL has no winning subdomain.
+coverage:
+  - details:
+      - Unspecialized main8 on failed encoding and warp M64 on failed build are source fallback paths without a fixed failure witness. Other independent disabled paths include paired multicast (DH2 shares 512 rows), 2-CTA tc2, and alternating softmax DTA (576 threads). Tail-split is disabled.
+      - NCU covers ten fixed cases on 148 SMs. Tensor-map failures, effective TC chunk floors and the D64 unspecialized split witness come from code inspection.

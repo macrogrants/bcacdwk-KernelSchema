@@ -1,0 +1,94 @@
+designs:
+  root:
+    method: Independent CTAs use one softmax warpgroup and write FP32 numerator, max and sum for a separate query-head combine
+    workload: Steady native Q=4, B=15 or 16, L>=24576 and non-skewed, with nine global splits
+  q4_cluster:
+    method: Sixteen CTAs exchange max and sum by butterfly, wait for zero_done and reduce-add their BF16 contributions
+    workload: Steady native Q=4, B=1, 4096<=L<24576, sixteen cluster members
+  q4_direct:
+    method: One CTA normalizes and writes BF16 output directly, including the empty odd parity when only one tile is present
+    workload: Steady native Q=4, B=1..17 and 4<=L<=256, one split
+  q1_global:
+    method: Two softmax warpgroups alternate the maximum mutex and publish opposite sum parities for a separate global combine
+    workload: Steady native Q=1, B=16, 24576<=L<32768, non-skewed but long-dominated, sixteen global splits
+changes:
+  split_count:
+    type: parameter
+    baselines:
+      root: &global
+        - DESIGN.Work_schedule::PARTIAL.Decomposition.Partition.split
+        - DESIGN.Work_schedule::Flow.Handoff
+        - DESIGN.Tile_pipeline::COMBINE.MAIN
+      q1_global: *global
+      q4_cluster:
+        - DESIGN.Work_schedule::MAIN.Mapping
+        - DESIGN.Tile_pipeline::MAIN.Storage.clusterreceive
+    workload: Q=1 or 4 with multiple 256-token stripes, using global or cluster reduction
+    details: S changes the grid, KV stride, partial workspace slices and combine trip count. Global supports up to 64 and unrolls by 16 when S%16=0, else 8. Multi-CTA clusters use S=2,4,8,16 and log2(S) butterfly rounds
+  compact_q4:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::PARTIAL.Decomposition
+        - DESIGN.Work_schedule::Flow.Handoff
+        - DESIGN.Tile_pipeline::COMBINE.MAIN
+    workload: Q=4 and global, requiring L>=24576, (B<12 or P<B*ceil(L/64)) and ((S=8 and B=10..12) or (S=32 and B=10..17 and P>ceil(L/64)+16*(B-1)))
+    details:
+      - Each CTA finds min_len and max_len across requests. Let R=ceil(L_b*S/max_len). S=32 uses worksplit(b)=max(4,R). For S=8 and 4*min_len>=3*max_len, B=10/11/12 use 7/6/R. Otherwise B=10 uses R and B=11/12 keep S
+      - Keep the nominal S, worker count and workspace. Stride by worksplit(b). At r>=min(ceil(L_b/256),worksplit(b)), the split publishes neutral statistics. Serial combine reads opartial only for mpartial>-inf. QK/PV, parity and output ownership stay the same
+  q1_exits:
+    type: combination
+    baselines:
+      q1_global:
+        - DESIGN.Tile_pipeline::PARTIAL.SOFTMAXEVEN
+        - DESIGN.Tile_pipeline::PARTIAL.SOFTMAXODD
+        - DESIGN.Tile_pipeline::PARTIAL.Storage.maximum
+        - DESIGN.Tile_pipeline::PARTIAL.Storage.p_hi
+        - DESIGN.Tile_pipeline::PARTIAL.Storage.p_lo
+        - DESIGN.Tile_pipeline::PARTIAL.Storage.exponentialsum
+      q4_cluster:
+        - DESIGN.Tile_pipeline::MAIN.Storage.clusterreceive
+        - DESIGN.Tile_pipeline::MAIN.Storage.zerodone
+        - DESIGN.Tile_pipeline::MAIN.CORRECTION
+      q4_direct:
+        - DESIGN.Tile_pipeline::MAIN.Storage.maximum.view.normalization
+        - DESIGN.Tile_pipeline::MAIN.CORRECTION
+    workload: Q=1 with a cluster or direct exit selected for the request lengths
+    details:
+      - Attach the Q1 main loop (querytile=1, packedcolumns=16, 512 threads, fixed register allocation) to either the cluster butterfly and BF16 reduce-add or direct CTA normalization. Pass FP32 per-column max/sum and both numerator parities
+      - With one tile the odd warpgroup signals its empty sum parity without a second softmax. For B=1,Q=1 the selector gives cluster S=16 at L=17845 and direct S=1 at L=64. The complete q4_direct design covers Q=4
+  native_probe:
+    type: local
+    baselines:
+      root: &submit
+        - DESIGN.Work_schedule::Flow.Launch
+        - CONTRACT.Algorithm_requirement::out
+        - CONTRACT.Algorithm_requirement::workspace_buffer
+      q1_global: *submit
+      q4_cluster: *submit
+      q4_direct: *submit
+    workload: First call or cache miss on the ordinary host path, including capture when probing is disabled
+    details:
+      - Run ordinary fmha first. If probing is allowed, clone out, run the same fmha via TVM FFI and synchronize the device. In FP32 compute d=norm(out-clone), n=norm(clone). Accept d/n if n>1e-6 or d otherwise, requiring that value <=1e-2
+      - A failed comparison or probe exception restores the saved output when available. Success retains tensor weakrefs, signature, thread and keepalive objects. The threshold checks the launcher against its first output, independently of the Contract tolerance
+code_selects:
+  - details:
+      - L is the batch maximum length, P the physical KV page count, C=ceil(L/256), mass=B*ceil(Q/2), E=64*P and skew means 2*E<B*L. Let f(x) be the largest power of two <=x with minimum 1. The host assumes 148 SMs. C<=1 returns direct S=1 first
+      - For Q=1 and L>=24576 with B<=4, use global S=min(C,max(16,f(64//B))). Next, for B>=5,L>=32768,non-skew and E//B >= (65536 for B=8, else 32768), use cluster 16 if B<=7 and C>=16, else global min(C,max(8,f(148//B)))
+      - For remaining Q=1, start with S=16/8/4 at B<=4/5..8/>8. Under skew, B=5..8,L>=65536,C>=32 returns global 32. Other skew uses 16 if L>=32768, else max(S,8), then the final cluster rounding below
+      - For remaining non-skew Q=1 with B=9..17,L>=24576, B>=16 uses global 16 if 5*B*L>=9*E and C>=16, else global 8. B=9..15 uses cluster 8
+      - Remaining non-skew B=5..7 uses cluster 16 for 12288<=L<=20480 or for L>=24576 and E//B>=24576. Otherwise finish Q=1 with S=f(min(S,C)), returning direct for 1 or cluster for larger S
+  - details:
+      - After C<=1, Q=4 and L<=2048 uses S=f(min(C,min(max(f(ceil(96/mass)),2),8))), direct for 1 or cluster otherwise
+      - For 2048<L<24576 and mass>=10, set S=min(C,max(4,f(148//mass))). Use cluster when S=4 and (B<17 or skew), otherwise global. At mass<10 use cluster S=f(min(C,min(max(f(ceil(96/mass)),4),16)))
+      - For Q=4,L>=24576, a non-skew table hit uses global min(C,S). The mass->S pairs are 10->14, 12->12, 14->10, 16->9, 24->6, 26->5, 28->5, 30->9 and 32->9
+      - Otherwise set base=f(148//mass). Skew at mass=15..18 uses global min(C,max(base,296//mass)) if >=2. All remaining long Q4 uses global min(C,max(base,32 if skew else 8))
+  - details: _compile_kernel selects two softmax warpgroups for Q=1 and one for Q=4 independently of reduction. After selecting global, run enables compact_q4 only under its workload gates, changes the combine to serial and slices the workspace. Insufficient or unaligned workspace size raises ValueError
+  - details:
+      - A native fast hit needs the same tensor objects, signature and thread, the current device and no stream capture. An FFI exception clears that fast launcher. A slower signature/thread hit is also tried after validation. If neither returns, run uses ordinary fmha, then native_probe when allowed
+      - Capture uses ordinary fmha without building a launcher. Missing TVM FFI support leaves the ordinary output in place
+coverage:
+  - details: All four nodes require matching objects, signature, thread and current device outside capture. v55 also reaches other split counts, cold calls and q1_exits. E5M2, other tile and head geometries, sink, LSE and BLASST lie outside this E4M3FN, page-64, 16/1-head task
+  - details: The device compact_q4 arm for S=8,B=12 is unreachable from public long-Q4. B=12 gives mass=24 and S=6 for non-skew or S=32 for skew
+  - details: Ordinary parallel global combine loads opartial even for a zero-weight empty split. Reused workspace across (S,B,Q) layouts need not contain finite values there. The compact serial guard skips that load
+  - details: The K warp prefetches the next PageIndex before waiting for the V turn. With four slots and at least five tiles the source has no established edge from V's capture of slot 0 to K's overwrite for tile 4

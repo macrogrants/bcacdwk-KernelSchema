@@ -1,0 +1,8 @@
+# 首轮 B 独读与冻结初答
+仅从 README 分流。先复制 gpu_wiki，在独立 user/network namespace 与 chroot 中阅读副本，只安装基本查询命令及共享库。里面没有 .git、兄弟仓内容、旧研究答案或当前其他审员结果。本文件各项都是在查原件前的初判。
+1. E50032 的 trtllm_batch_context_with_kv_cache / trtllm_batch_decode_with_kv_cache 要做 NVFP4 输出。预置 FP4Tensor、out_dtype=None 与指定 out_dtype='nvfp4'、out=None 能分别到达分配/复用分支吗？以 Q=3 token、H=8、D=128、scale 起始行 126 为例，两类缓冲各要多大，如何检越界、调用返回什么？E50032 TSV 同一 branch 断言 out_dtype 必为字串且 out 必是 torch.Tensor，按字面这两种都失败；E50003 的相邻 guard 却允许显式 FP4Tensor。只靠现版不能确认 guard 的作用时点、自动分配的 SF padding 或返回写回。不要盲信宽表。
+2. E50003 的 cascade.merge_state_in_place 若传入 BF16 s 与 FP32 s、可选 mask，调用之后哪个对象真的更新？维度相同的非连续 state 能过哪些 host/device 检查？初答仅能得快照 FP32 的 v/s 按 mask 修改、Python 返回 None。原入口是否转换导致原 s 不可见、对 stride 是否公开受支持需要查源。另作可算对照 v=2,4、s=0,1，合并 LSE 单位 log2，v=10/3，s=log2(3)。
+3. E40006 的 C1-00 在同一资源表既是 32 regs/thread，又是 56 regs/thread；两行的实际 action、grid、SM 时钟、同窗分母与 correlation ID 是什么？读 E40005/06/07 可依语境推 LDGSTS (148 CTA) 与 1SM UMMA (1 CTA) 各一份，以 C1-00 单独作为 ID 会错误关联。仅凭短名/第 0 个 action 无法逆定位。相同冲突亦见 01。原件中具体键、哪些指标带 ID 仍待查。
+4. 若给例 89 的 K 从 64 改成 128，仍是 M128/N256、VS16、L1，SFA(0,64)、SFB(128,64) 在哪里？将示例中的 k//16 公式套到第二个 K atom 会不会把两组 K 映进旧 atom 的行间位置？现文限定 K64，明示要重算；CPU 样例也只枚举 K<64，不足以给第二个 atom 的偏移/真实 padding。估算没有静态布局实证前不写确定答案。
+5. E70008 的 SM90 backward 能从 sparse Q block=160、Dqk=Dv=128 得 M80；若同一输入换 compute capability 10.3 是否仍选 80？什么标志/GQA/归一化屏蔽窗口或 deterministic 选项能让同 shape 的 SM10x 实际打/不打 2CTA？现版 E70008 表限 SM90，E60018 是 C++ 例 77，只能否定跨用，未定位当前 DSL 调用在 SM103 的判断与最小正反例。
+6. E20047 N=10 跨 grid 的 2.6112 µs/launch 是否可当某次单 grid 的 host stream同步时间？E20047 表示跨 grid 先除 N 再取中位；四个快照中的 7.01386 µs 等另是 wall timer + 每轮 50 次和热身；缺某特定 grid/主机线程时间线，无法直接互换。

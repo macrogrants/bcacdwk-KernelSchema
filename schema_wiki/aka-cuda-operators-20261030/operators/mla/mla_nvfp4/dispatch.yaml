@@ -1,0 +1,34 @@
+designs:
+  root:
+    method: A two-CTA cluster decodes a uniform KV piece and writes O/LSE directly or publishes BF16 partials for a same-stream combine
+    workload: Prepared cake calls on SM103 with sufficient workspace and maximum sequence length below 8192
+changes:
+  balanced_pieces:
+    type: local
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Decomposition
+        - DESIGN.Work_schedule::MAIN.Mapping
+        - DESIGN.Work_schedule::MAIN.Schedule
+        - DESIGN.Tile_pipeline::MAIN
+    workload: Auto with max(seq_lens)>=8192 or an internal balanced override
+    details:
+      - Flatten tiles in request-major, row-group-minor order. Take units=max(1,min(SMs//2,total//8)), halving while ceil(max_tiles/(total/units))+1>64. Unit u owns [u*total//units,(u+1)*total//units). Cuts inside a row group create splits.
+      - Launch 2*units CTAs. Each pair can process multiple pieces, carrying phase and stage and waiting for q_empty/o_empty across pieces. The first PV resets O for each piece. Cuts set max_splits, per-token split counts and the locations of BF16 partial rounding.
+  schedule_override:
+    type: parameter
+    baselines:
+      root:
+        - DESIGN.Work_schedule::MAIN.Decomposition.Partition.piece
+        - DESIGN.Work_schedule::MAIN.Mapping
+    workload: Direct callers of prepare
+    details: Accept auto, uniform or balanced. Uniform tiles_per_split overrides width in 128-token KV tiles and changes worker count and BF16 rounding boundaries relative to the reference. Balanced ignores tiles_per_split. The bound Model supplies neither override.
+code_selects:
+  - details:
+      - At construction require backend cake, capability (10,3), valid geometry and sufficient 256-byte-aligned workspace. Build uniform for max(seq_lens)<8192 and balanced_pieces otherwise. Planning, optional CPU length copy and allocations happen once.
+      - Forward launches the bound main kernel. A one-split piece writes direct. With plan.max_splits>1 also launch combine on that stream, merging only rows with multiple splits.
+coverage:
+  - details:
+      - Eight of ten fixed cases use balanced, including case 0 at 8192 and case 4 at 65537. Their partition lies outside root.when. Uniform caps partial traffic at 0.35 times KV. Balanced has no such cap.
+      - Batch 32, q_len 16, 128 heads and all seq_lens=32768 give max_splits=2, with partial_o alone filling 128 MiB. Additional regions exceed the supplied workspace. The signed int32 element-offset guard can also reject balanced at large split counts.
+  - details: The prepared implementation supports SM103 only despite broader metadata and error text. Acceptance is sampled. The precision report's 144 checks had zero violations. Instruction-level exp2, log2 and reciprocal error bounds remain unknown.

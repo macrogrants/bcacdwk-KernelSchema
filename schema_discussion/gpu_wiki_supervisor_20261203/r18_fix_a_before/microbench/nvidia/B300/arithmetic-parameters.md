@@ -1,0 +1,414 @@
+# 算术、格式与操作数参数
+
+[返回主题](instructions.md#quantity-issue-cost) · [Wiki 入口](../../../README.md)
+
+ATH 选取的读数与工程判断面向原授权读者。通过固定版本 `4b36474c` 的 `bash b300kb/tools/query.sh get <原键>` 回查各条。
+
+## fp32_throughput：按原下标读曲线
+
+| 确切原字段 | 返回下标 → 原值 | 单位、来源与测量轴 | 回查一个实见点 |
+| --- | --- | --- | --- |
+| <a id="v-db27fc325a27"></a>`fp32_throughput.curve.items` | 0→5.6，1→25.0，2→22.2，3→99.8，4→85.2，5→105.0 | 原 unit 未列；下标为返回顺序，物理轴未列 · unknown | `get q:arch/fp32_throughput.curve.items[0]` · `q:arch/fp32_throughput.curve.items` + 表内方括号下标 |
+
+## global_layout：按原下标读曲线
+
+| 确切原字段 | 返回下标 → 原值 | 单位、来源与测量轴 | 回查一个实见点 |
+| --- | --- | --- | --- |
+| <a id="v-2764184074b1"></a>`global_layout.l2_working_set_cliff.curve` | 0→20.0，1→29.4，2→24.6，3→18.7，4→6.9 | 原单位 TB/s · unknown | `get q:arch/global_layout.l2_working_set_cliff.curve[0]` · `q:arch/global_layout.l2_working_set_cliff.curve` + 表内方括号下标 |
+
+## predication_divergence：按原下标读曲线
+
+单位、来源与测量轴：原 unit 未列；下标为返回顺序，物理轴未列 · unknown。
+
+| 确切原字段 | 返回下标 → 原值 | 回查一个实见点 |
+| --- | --- | --- |
+| <a id="v-72fb3d586690"></a>`predication_divergence.FFMA` | 0→11.129，1→3.413，2→2.586，3→1.008，10→1.803，11→0.387 | `get q:arch/predication_divergence.FFMA[0]` · `q:arch/predication_divergence.FFMA` + 表内方括号下标 |
+| <a id="v-30155ce4c406"></a>`predication_divergence.HFMA2` | 0→7.757，1→3.012，2→2.188，3→0.886，10→1.644，11→0.361 | `get q:arch/predication_divergence.HFMA2[0]` · `q:arch/predication_divergence.HFMA2` + 表内方括号下标 |
+| <a id="v-433b1b9f6879"></a>`predication_divergence.IMAD` | 0→9.845，1→3.16，2→2.306，3→0.908，10→1.662，11→0.366 | `get q:arch/predication_divergence.IMAD[0]` · `q:arch/predication_divergence.IMAD` + 表内方括号下标 |
+| <a id="v-4276cc64f1b8"></a>`predication_divergence.MUFU_RCP` | 0→3.764，1→3.764，2→1.414，3→0.602，10→1.129，11→0.27 | `get q:arch/predication_divergence.MUFU_RCP[0]` · `q:arch/predication_divergence.MUFU_RCP` + 表内方括号下标 |
+
+## rates：按原下标读曲线
+
+| 确切原字段 | 返回下标 → 原值 | 单位、来源与测量轴 | 回查一个实见点 |
+| --- | --- | --- | --- |
+| <a id="v-827bd4886e92"></a>`rates.bandwidth.l2.working_set_curve.curve.items` | 0→24.0，1→29.4，2→24.6，3→18.7，4→6.9 | 原单位 TB/s · unknown | `get q:arch/rates.bandwidth.l2.working_set_curve.curve.items[0]` · `q:arch/rates.bandwidth.l2.working_set_curve.curve.items` + 表内方括号下标 |
+| <a id="v-cf37dccd5524"></a>`rates.bandwidth.tmem.throughput_curve.curve.items` | 0→33.3，1→66.6，2→112.7，3→209.7 | 原 unit 未列；下标为返回顺序，物理轴未列 · unknown | `get q:arch/rates.bandwidth.tmem.throughput_curve.curve.items[0]` · `q:arch/rates.bandwidth.tmem.throughput_curve.curve.items` + 表内方括号下标 |
+
+## collector_ws 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 | 原条件与窗口 |
+| --- | --- | --- |
+| <a id="v-58348205103c"></a>`get q:arch/collector_ws.throughput_benefit` | "none" measured | — |
+
+## cvt_unit 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 | 原条件与窗口 |
+| --- | --- | --- |
+| <a id="v-1be0e211f381"></a>`get q:arch/cvt_unit.per_instruction.CVT_BF16X2.dep_latency_cyc` | null 无单标量；unknown &#124; 源投影没有单一数值 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 可构造的有效依赖未确认；检查编译器消链/CSE 及该项 measured_via。 |
+| <a id="v-ef287792f1bd"></a>`get q:arch/cvt_unit.per_instruction.CVT_BF16X2.peak_op_per_cyc_sm` | 62.934 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-4cc5a32a51ab"></a>`get q:arch/cvt_unit.per_instruction.CVT_BF16X2.single_warp_issue_cyc_per_warp_instr` | 4.0011 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-59ddf3c1e322"></a>`get q:arch/cvt_unit.per_instruction.CVT_CTL_XOR.dep_latency_cyc` | null 无单标量；unknown &#124; 源投影没有单一数值 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 可构造的有效依赖未确认；检查编译器消链/CSE 及该项 measured_via。 |
+| <a id="v-2808f20520b6"></a>`get q:arch/cvt_unit.per_instruction.CVT_CTL_XOR.peak_op_per_cyc_sm` | 126.493 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-8a9645683770"></a>`get q:arch/cvt_unit.per_instruction.CVT_CTL_XOR.single_warp_issue_cyc_per_warp_instr` | 2.0011 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-3a0444578a75"></a>`get q:arch/cvt_unit.per_instruction.CVT_E2M1X2.dep_latency_cyc` | null 无单标量；unknown &#124; 源投影没有单一数值 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 可构造的有效依赖未确认；检查编译器消链/CSE 及该项 measured_via。 |
+| <a id="v-4b02a65e170e"></a>`get q:arch/cvt_unit.per_instruction.CVT_E2M1X2.peak_op_per_cyc_sm` | 53.357 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-42cc6138fe4a"></a>`get q:arch/cvt_unit.per_instruction.CVT_E2M1X2.single_warp_issue_cyc_per_warp_instr` | 4.4207 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-2ae4f086da79"></a>`get q:arch/cvt_unit.per_instruction.CVT_E4M3X2.dep_latency_cyc` | null 无单标量；unknown &#124; 源投影没有单一数值 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 可构造的有效依赖未确认；检查编译器消链/CSE 及该项 measured_via。 |
+| <a id="v-ac6cdfb7a455"></a>`get q:arch/cvt_unit.per_instruction.CVT_E4M3X2.peak_op_per_cyc_sm` | 53.357 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-d7dbdc393ab1"></a>`get q:arch/cvt_unit.per_instruction.CVT_E4M3X2.single_warp_issue_cyc_per_warp_instr` | 4.4207 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-ce529fcbf741"></a>`get q:arch/cvt_unit.per_instruction.CVT_E5M2X2.dep_latency_cyc` | null 无单标量；unknown &#124; 源投影没有单一数值 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 可构造的有效依赖未确认；检查编译器消链/CSE 及该项 measured_via。 |
+| <a id="v-bd49824a47e6"></a>`get q:arch/cvt_unit.per_instruction.CVT_E5M2X2.peak_op_per_cyc_sm` | 53.357 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-1dcbd717cb1a"></a>`get q:arch/cvt_unit.per_instruction.CVT_E5M2X2.single_warp_issue_cyc_per_warp_instr` | 4.4207 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-efb2b1c1dc70"></a>`get q:arch/cvt_unit.per_instruction.CVT_F16X2.dep_latency_cyc` | null 无单标量；unknown &#124; 源投影没有单一数值 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 可构造的有效依赖未确认；检查编译器消链/CSE 及该项 measured_via。 |
+| <a id="v-c326084f6ef9"></a>`get q:arch/cvt_unit.per_instruction.CVT_F16X2.peak_op_per_cyc_sm` | 59.781 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-a71af0a2a805"></a>`get q:arch/cvt_unit.per_instruction.CVT_F16X2.single_warp_issue_cyc_per_warp_instr` | 4.0011 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-a112b5201744"></a>`get q:arch/cvt_unit.per_instruction.CVT_RT_BF16.dep_latency_cyc` | 24.0 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-df9d8e4b0ebf"></a>`get q:arch/cvt_unit.per_instruction.CVT_RT_BF16.peak_op_per_cyc_sm` | 31.99 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-50430b98a3a5"></a>`get q:arch/cvt_unit.per_instruction.CVT_RT_BF16.single_warp_issue_cyc_per_warp_instr` | 12.5012 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-f453be81ebd1"></a>`get q:arch/cvt_unit.per_instruction.CVT_RT_F16.dep_latency_cyc` | 10.0 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-d56132fb7ac6"></a>`get q:arch/cvt_unit.per_instruction.CVT_RT_F16.peak_op_per_cyc_sm` | 113.722 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-5c6e788b9215"></a>`get q:arch/cvt_unit.per_instruction.CVT_RT_F16.single_warp_issue_cyc_per_warp_instr` | 2.0197 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-895ba83788a2"></a>`get q:arch/cvt_unit.per_instruction.CVT_RT_S32.dep_latency_cyc` | 24.0 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-d1f3a5cf6887"></a>`get q:arch/cvt_unit.per_instruction.CVT_RT_S32.peak_op_per_cyc_sm` | 31.995 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-6d90c18c20e4"></a>`get q:arch/cvt_unit.per_instruction.CVT_RT_S32.single_warp_issue_cyc_per_warp_instr` | 12.5012 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+
+## fp32_alu 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 | 原条件与窗口 |
+| --- | --- | --- |
+| <a id="v-6d50aff69fdc"></a>`get q:arch/fp32_alu.per_instruction.FADD.dep_latency_cyc` | 3.976 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-d23b9f97a3c4"></a>`get q:arch/fp32_alu.per_instruction.FADD.pct_of_structural_limit` | 84.1 measured &#124; pct_of_structural_limit | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-a79b204842dc"></a>`get q:arch/fp32_alu.per_instruction.FADD.peak_op_per_cyc_sm` | 107.69 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-c3136a400a29"></a>`get q:arch/fp32_alu.per_instruction.FADD.single_warp_issue_cyc_per_warp_instr` | 0.9654 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-929f724c692c"></a>`get q:arch/fp32_alu.per_instruction.FFMA.dep_latency_cyc` | 4.161 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-3d6ba33b6c93"></a>`get q:arch/fp32_alu.per_instruction.FFMA.pct_of_structural_limit` | 88.9 measured &#124; pct_of_structural_limit | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-b3520ac250b5"></a>`get q:arch/fp32_alu.per_instruction.FFMA.peak_op_per_cyc_sm` | 113.774 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-a5c85c9fa16d"></a>`get q:arch/fp32_alu.per_instruction.FFMA.single_warp_issue_cyc_per_warp_instr` | 1.0327 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-fa7ed4908d95"></a>`get q:arch/fp32_alu.per_instruction.FMUL.dep_latency_cyc` | 3.976 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-a242a9108871"></a>`get q:arch/fp32_alu.per_instruction.FMUL.pct_of_structural_limit` | 84.1 measured &#124; pct_of_structural_limit | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-39c808ee0daa"></a>`get q:arch/fp32_alu.per_instruction.FMUL.peak_op_per_cyc_sm` | 107.69 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-4db9cf1b8993"></a>`get q:arch/fp32_alu.per_instruction.FMUL.single_warp_issue_cyc_per_warp_instr` | 0.9654 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+
+## fp32_throughput 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 | 原条件与窗口 |
+| --- | --- | --- |
+| <a id="v-340fdb335487"></a>`get q:arch/fp32_throughput` | 115.4 FMA/cyc/SM measured | — |
+
+## fp64_alu 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 | 原条件与窗口 |
+| --- | --- | --- |
+| <a id="v-33409e184b82"></a>`get q:arch/fp64_alu.per_instruction.DADD.dep_latency_cyc` | 64.015 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-f726bde15385"></a>`get q:arch/fp64_alu.per_instruction.DADD.peak_op_per_cyc_sm` | 1.684 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-e7e0b20281fa"></a>`get q:arch/fp64_alu.per_instruction.DADD.single_warp_issue_cyc_per_warp_instr` | 63.9892 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-261bbb80868e"></a>`get q:arch/fp64_alu.per_instruction.DFMA.dep_latency_cyc` | 63.976 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-67caf6814033"></a>`get q:arch/fp64_alu.per_instruction.DFMA.peak_op_per_cyc_sm` | 1.684 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-fb133d66bbfa"></a>`get q:arch/fp64_alu.per_instruction.DFMA.single_warp_issue_cyc_per_warp_instr` | 64.3903 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-0354cc1a9f34"></a>`get q:arch/fp64_alu.per_instruction.DMUL.dep_latency_cyc` | 64.015 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-8fe0192d87de"></a>`get q:arch/fp64_alu.per_instruction.DMUL.peak_op_per_cyc_sm` | 1.684 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-ba229851260c"></a>`get q:arch/fp64_alu.per_instruction.DMUL.single_warp_issue_cyc_per_warp_instr` | 63.9892 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+
+## handshake 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 |
+| --- | --- |
+| <a id="v-7d58350bf2a0"></a>`get q:arch/handshake.cluster_bar.round_trip_cyc` | 356.46 measured |
+| <a id="v-b21d820d31da"></a>`get q:arch/handshake.mbarrier.round_trip_cyc` | 487 measured |
+| <a id="v-424dd0fa9d6d"></a>`get q:arch/handshake.named_bar.round_trip_cyc` | 38 measured |
+| <a id="v-8915f5530740"></a>`get q:arch/handshake.none.round_trip_cyc` | 0 measured |
+| <a id="v-003426f3c446"></a>`get q:arch/handshake.tcgen05_wait.round_trip_cyc` | 2 measured |
+
+## int_alu 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 | 原条件与窗口 |
+| --- | --- | --- |
+| <a id="v-58b29a99b534"></a>`get q:arch/int_alu.per_instruction.FLO.dep_latency_cyc` | 18.0 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-f17c5b4becea"></a>`get q:arch/int_alu.per_instruction.FLO.peak_op_per_cyc_sm` | 16.0 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-362f6299d347"></a>`get q:arch/int_alu.per_instruction.FLO.single_warp_issue_cyc_per_warp_instr` | 8.0011 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-115e364f4c3e"></a>`get q:arch/int_alu.per_instruction.IADD.dep_latency_cyc` | null 无单标量；unknown &#124; 源投影没有单一数值 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 可构造的有效依赖未确认；检查编译器消链/CSE 及该项 measured_via。 |
+| <a id="v-ef6d2005a9a0"></a>`get q:arch/int_alu.per_instruction.IADD.peak_op_per_cyc_sm` | 107.701 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-30d44e537cfd"></a>`get q:arch/int_alu.per_instruction.IADD.single_warp_issue_cyc_per_warp_instr` | 0.9511 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-d8c43f052e2e"></a>`get q:arch/int_alu.per_instruction.IMAD.dep_latency_cyc` | 4.161 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-7a2ab3a85fe1"></a>`get q:arch/int_alu.per_instruction.IMAD.peak_op_per_cyc_sm` | 63.247 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-64aec9996237"></a>`get q:arch/int_alu.per_instruction.IMAD.single_warp_issue_cyc_per_warp_instr` | 2.0609 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-8962ddcbd93d"></a>`get q:arch/int_alu.per_instruction.LOP3.dep_latency_cyc` | 4.161 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-dd1756612ccc"></a>`get q:arch/int_alu.per_instruction.LOP3.peak_op_per_cyc_sm` | 63.965 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-13fa1a949727"></a>`get q:arch/int_alu.per_instruction.LOP3.single_warp_issue_cyc_per_warp_instr` | 2.0609 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-ac2d4b6c1672"></a>`get q:arch/int_alu.per_instruction.POPC.dep_latency_cyc` | 18.0 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-124d7b141875"></a>`get q:arch/int_alu.per_instruction.POPC.peak_op_per_cyc_sm` | 16.0 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-0261e5368377"></a>`get q:arch/int_alu.per_instruction.POPC.single_warp_issue_cyc_per_warp_instr` | 7.9793 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-680ce35731c8"></a>`get q:arch/int_alu.per_instruction.PRMT.dep_latency_cyc` | 4.074 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-d74807c8c6a0"></a>`get q:arch/int_alu.per_instruction.PRMT.peak_op_per_cyc_sm` | 55.704 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-8b1ae2f0e0a8"></a>`get q:arch/int_alu.per_instruction.PRMT.single_warp_issue_cyc_per_warp_instr` | 2.049 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-e4e0e7485686"></a>`get q:arch/int_alu.per_instruction.SHF.dep_latency_cyc` | 4.161 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-4a3122eb774c"></a>`get q:arch/int_alu.per_instruction.SHF.peak_op_per_cyc_sm` | 63.246 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-4ba6979e6ae9"></a>`get q:arch/int_alu.per_instruction.SHF.single_warp_issue_cyc_per_warp_instr` | 2.0609 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+
+## issuer_poll_cost 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 | 原条件与窗口 |
+| --- | --- | --- |
+| <a id="v-db4096b5efac"></a>`get q:arch/issuer_poll_cost.cyc_per_poll` | 143 cyc measured | — |
+
+## lane_rate 的参数与测量口径
+
+原条件与窗口：按 SASS 或操作数精度从原探针投影 lane/元素率，用原单位判断粒度。
+
+| ATH 字段与授权查询 | 量、单位及状态 |
+| --- | --- |
+| <a id="v-f26c202a991d"></a>`get q:arch/lane_rate.cvt.per_opcode[0].speedup_vs_scalar` | 2.57 measured &#124; 按 opcode 的来源速率、倍率或时延 |
+| <a id="v-6089fd783a9f"></a>`get q:arch/lane_rate.fp32.aggregate` | 87 op/cyc/SM measured &#124; aggregate |
+| <a id="v-247e226cd0e4"></a>`get q:arch/lane_rate.fp32.per_opcode[0].rate` | 128 fp32-elem/cyc/SM measured &#124; 按 opcode 的来源速率、倍率或时延 |
+| <a id="v-02b9868d2190"></a>`get q:arch/lane_rate.fp32.per_opcode[1].rate` | 128 fp16-elem/cyc/SM measured &#124; 按 opcode 的来源速率、倍率或时延 |
+| <a id="v-ae5e3496857c"></a>`get q:arch/lane_rate.fp32.per_opcode[2].rate` | 128 bf16-elem/cyc/SM measured &#124; 按 opcode 的来源速率、倍率或时延 |
+| <a id="v-ccb2b71f17f8"></a>`get q:arch/lane_rate.fp64.aggregate` | 1.68 op/cyc/SM measured &#124; aggregate |
+| <a id="v-e73339951abb"></a>`get q:arch/lane_rate.int.aggregate` | 63 op/cyc/SM measured &#124; aggregate |
+| <a id="v-a05b901d4be4"></a>`get q:arch/lane_rate.int.per_opcode[0].latency_cyc` | 4.44 measured &#124; 按 opcode 的来源速率、倍率或时延 |
+| <a id="v-c100d3ffdc42"></a>`get q:arch/lane_rate.int.per_opcode[1].latency_cyc` | 13 measured &#124; 按 opcode 的来源速率、倍率或时延 |
+| <a id="v-90f31495d43c"></a>`get q:arch/lane_rate.lsu.aggregate` | 45 req/cyc/SM measured &#124; aggregate |
+| <a id="v-ddfef67bd9fb"></a>`get q:arch/lane_rate.sfu.aggregate` | 16 op/cyc/SM measured &#124; aggregate |
+| <a id="v-952393358f1e"></a>`get q:arch/lane_rate.sfu.per_opcode[0].rate` | 32 thread-op/cyc/SM measured &#124; 按 opcode 的来源速率、倍率或时延 |
+| <a id="v-946a19da5d3f"></a>`get q:arch/lane_rate.sfu.per_opcode[1].rate` | 16 thread-op/cyc/SM measured &#124; 按 opcode 的来源速率、倍率或时延 |
+
+## lsu_ref 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 | 原条件与窗口 |
+| --- | --- | --- |
+| <a id="v-53d56184d972"></a>`get q:arch/lsu_ref.per_instruction.LD_GLOBAL_V4.dep_latency_cyc` | null 无单标量；unknown &#124; 源投影没有单一数值 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 可构造的有效依赖未确认；检查编译器消链/CSE 及该项 measured_via。 |
+| <a id="v-587583757eec"></a>`get q:arch/lsu_ref.per_instruction.LD_GLOBAL_V4.peak_op_per_cyc_sm` | 7.987 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-6662a7e29913"></a>`get q:arch/lsu_ref.per_instruction.LD_GLOBAL_V4.single_warp_issue_cyc_per_warp_instr` | 14.7555 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-ce21637fa98a"></a>`get q:arch/lsu_ref.per_instruction.LD_SHARED_V4.dep_latency_cyc` | null 无单标量；unknown &#124; 源投影没有单一数值 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 可构造的有效依赖未确认；检查编译器消链/CSE 及该项 measured_via。 |
+| <a id="v-54cfa1d902fd"></a>`get q:arch/lsu_ref.per_instruction.LD_SHARED_V4.peak_op_per_cyc_sm` | 8.0 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-0c3c17d864bd"></a>`get q:arch/lsu_ref.per_instruction.LD_SHARED_V4.single_warp_issue_cyc_per_warp_instr` | null 无单标量；unknown &#124; 源投影没有单一数值 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+
+## mma_accumulate_vs_overwrite 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 | 原条件与窗口 |
+| --- | --- | --- |
+| <a id="v-24b95c254204"></a>`get q:arch/mma_accumulate_vs_overwrite.cost_difference` | 0.0 cyc measured | — |
+
+## mma_operand_supply 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 | 原条件与窗口 |
+| --- | --- | --- |
+| <a id="v-8507989c5611"></a>`get q:arch/mma_operand_supply.pipe_limit_is_tensor_core_not_smem_fetch` | true measured &#124; pipe_limit_is_tensor_core_not_smem_fetch | 单发起者每组四 MMA 后 commit 一次但不等，改变 A 源或 B 收集器，检验 SMEM 供给是否约束节奏。 |
+
+## packed_16b 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 | 原条件与窗口 |
+| --- | --- | --- |
+| <a id="v-d52cac2036f3"></a>`get q:arch/packed_16b.per_instruction.BFADD2.dep_latency_cyc` | 3.976 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-d64ce6c46069"></a>`get q:arch/packed_16b.per_instruction.BFADD2.pct_of_structural_limit` | 49.4 measured &#124; pct_of_structural_limit | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-01c845068756"></a>`get q:arch/packed_16b.per_instruction.BFADD2.peak_op_per_cyc_sm` | 63.246 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-be3911da1dda"></a>`get q:arch/packed_16b.per_instruction.BFADD2.single_warp_issue_cyc_per_warp_instr` | 2.0011 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-ed59f7a62eb7"></a>`get q:arch/packed_16b.per_instruction.BFFMA2.dep_latency_cyc` | 4.124 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-571ce0ff30e8"></a>`get q:arch/packed_16b.per_instruction.BFFMA2.pct_of_structural_limit` | 43.5 measured &#124; pct_of_structural_limit | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-9f7b1390dc0b"></a>`get q:arch/packed_16b.per_instruction.BFFMA2.peak_op_per_cyc_sm` | 55.704 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-84936a40e483"></a>`get q:arch/packed_16b.per_instruction.BFFMA2.single_warp_issue_cyc_per_warp_instr` | 2.0512 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-bff9b31e3b6e"></a>`get q:arch/packed_16b.per_instruction.HADD2.dep_latency_cyc` | 3.976 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-55909ad26663"></a>`get q:arch/packed_16b.per_instruction.HADD2.pct_of_structural_limit` | 49.4 measured &#124; pct_of_structural_limit | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-011c5e5685f3"></a>`get q:arch/packed_16b.per_instruction.HADD2.peak_op_per_cyc_sm` | 63.246 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-e5f35c2d55c5"></a>`get q:arch/packed_16b.per_instruction.HADD2.single_warp_issue_cyc_per_warp_instr` | 2.0011 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-f12f3e2ca6a9"></a>`get q:arch/packed_16b.per_instruction.HFMA2.dep_latency_cyc` | 4.124 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-263c2236c48e"></a>`get q:arch/packed_16b.per_instruction.HFMA2.pct_of_structural_limit` | 50.0 measured &#124; pct_of_structural_limit | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-aa42f762346f"></a>`get q:arch/packed_16b.per_instruction.HFMA2.peak_op_per_cyc_sm` | 63.994 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-3e91a0817b50"></a>`get q:arch/packed_16b.per_instruction.HFMA2.single_warp_issue_cyc_per_warp_instr` | 2.051 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-2da31012756f"></a>`get q:arch/packed_16b.per_instruction.HMUL2.dep_latency_cyc` | 3.976 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-b76104be78cf"></a>`get q:arch/packed_16b.per_instruction.HMUL2.pct_of_structural_limit` | 50.0 measured &#124; pct_of_structural_limit | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-10104c6dfaf6"></a>`get q:arch/packed_16b.per_instruction.HMUL2.peak_op_per_cyc_sm` | 63.997 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-0b9eab2c2c7d"></a>`get q:arch/packed_16b.per_instruction.HMUL2.single_warp_issue_cyc_per_warp_instr` | 2.0011 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+
+## rates 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 | 原条件与窗口 |
+| --- | --- | --- |
+| <a id="v-50140a0d4ac8"></a>`get q:arch/rates.bandwidth.l2.peak_at_16mb` | 29.4 TB/s measured | — |
+| <a id="v-3734e9fbca13"></a>`get q:arch/rates.bandwidth.smem2tmem` | 18.5 TB/s measured | dimensions=[128x256] |
+| <a id="v-6d5cf532273e"></a>`get q:arch/rates.bandwidth.smem_read` | 128.0 B/cyc/SM measured | workload=[warp 独占区段, warp ×] |
+| <a id="v-27e7143cf0cc"></a>`get q:arch/rates.bandwidth.smem_write` | 111.0 B/cyc/SM measured | workload=[warp 聚合] |
+| <a id="v-7c9dde32ce8e"></a>`get q:arch/rates.bandwidth.tmem.latency_cyc` | 145 cyc measured | workload=[ILP 扫描] |
+| <a id="v-28875a0618e3"></a>`get q:arch/rates.bandwidth.tmem.read_write_symmetric` | True measured | — |
+| <a id="v-2111e1577c2f"></a>`get q:arch/rates.bandwidth.tmem.regime` | latency_bound measured | — |
+| <a id="v-8b8d4f701d82"></a>`get q:arch/rates.compute.fp32.ilp_sensitive` | True measured | — |
+| <a id="v-a5727c660004"></a>`get q:arch/rates.compute.fp32.peak_fma_per_cyc_sm` | 115.4 FMA/cyc/SM measured | workload=[warp ×] |
+| <a id="v-c5565221d5b0"></a>`get q:arch/rates.compute.fp32.sustained_fma_per_cyc_sm` | 87.0 FMA/cyc/SM reference-derived | — |
+| <a id="v-2f581fd66f8e"></a>`get q:arch/rates.compute.mma_sync_f16.peak_mac_per_cyc_sm` | 1015.6 MAC/cyc/SM measured | workload=[warp 即饱和] |
+| <a id="v-abd554b2ac12"></a>`get q:arch/rates.datasheet_reference.items.fp4_real_ceiling` | 9150.0 TFLOPS reference-derived | — |
+| <a id="v-867d79050f77"></a>`get q:arch/rates.datasheet_reference.items.hbm_tbps` | 8.0 TB/s vendor-spec | — |
+| <a id="v-4bf4a680c6fb"></a>`get q:arch/rates.datasheet_reference.items.l2_mb` | 126 MB vendor-spec | — |
+| <a id="v-c27f16423e89"></a>`get q:arch/rates.datasheet_reference.items.peak_tflops_bf16` | 3375.0 TFLOPS vendor-spec | — |
+| <a id="v-b26f869483a6"></a>`get q:arch/rates.datasheet_reference.items.peak_tflops_fp32` | 76.0 TFLOPS derived | — |
+| <a id="v-99c28a3a3330"></a>`get q:arch/rates.datasheet_reference.items.peak_tflops_fp4` | 13500.0 TFLOPS vendor-spec | — |
+| <a id="v-a03f69f959c0"></a>`get q:arch/rates.datasheet_reference.items.peak_tflops_fp8` | 6750.0 TFLOPS vendor-spec | — |
+| <a id="v-4202e98a06c4"></a>`get q:arch/rates.latency.mbarrier_cyc` | 56 cyc reference-derived &#124; mbarrier_cyc | 接口列出的架构/类默认延迟，须看置信及来源；代码估计不升为硬件测量。 |
+| <a id="v-12022245b90b"></a>`get q:arch/rates.latency.sass_opclass_cyc.items.control` | 4.0 unknown &#124; control | 接口列出的架构/类默认延迟，须看置信及来源；代码估计不升为硬件测量。 |
+| <a id="v-c5c1ae911851"></a>`get q:arch/rates.latency.sass_opclass_cyc.items.fp` | 8.0 unknown &#124; fp | 接口列出的架构/类默认延迟，须看置信及来源；代码估计不升为硬件测量。 |
+| <a id="v-57d79dd25748"></a>`get q:arch/rates.latency.sass_opclass_cyc.items.int` | 6.0 unknown &#124; int | 接口列出的架构/类默认延迟，须看置信及来源；代码估计不升为硬件测量。 |
+| <a id="v-cb978c9ce5c5"></a>`get q:arch/rates.latency.sass_opclass_cyc.items.mem_global` | 400.0 unknown &#124; mem_global | 接口列出的架构/类默认延迟，须看置信及来源；代码估计不升为硬件测量。 |
+| <a id="v-5f0c5f9f28d4"></a>`get q:arch/rates.latency.sass_opclass_cyc.items.mem_shared` | 30.0 unknown &#124; mem_shared | 接口列出的架构/类默认延迟，须看置信及来源；代码估计不升为硬件测量。 |
+| <a id="v-7ff80a199ed0"></a>`get q:arch/rates.latency.sass_opclass_cyc.items.mem_tmem` | 80.0 unknown &#124; mem_tmem | 接口列出的架构/类默认延迟，须看置信及来源；代码估计不升为硬件测量。 |
+| <a id="v-b317800466de"></a>`get q:arch/rates.latency.sass_opclass_cyc.items.misc` | 6.0 unknown &#124; misc | 接口列出的架构/类默认延迟，须看置信及来源；代码估计不升为硬件测量。 |
+| <a id="v-8ffdb309aeb0"></a>`get q:arch/rates.latency.sass_opclass_cyc.items.mufu` | 40.0 unknown &#124; mufu | 接口列出的架构/类默认延迟，须看置信及来源；代码估计不升为硬件测量。 |
+| <a id="v-2745648d5568"></a>`get q:arch/rates.latency.sass_opclass_cyc.items.sync` | 50.0 unknown &#124; sync | 接口列出的架构/类默认延迟，须看置信及来源；代码估计不升为硬件测量。 |
+| <a id="v-8374f00c51ec"></a>`get q:arch/rates.latency.sass_opclass_cyc.items.tensor` | 512.0 unknown &#124; tensor | 接口列出的架构/类默认延迟，须看置信及来源；代码估计不升为硬件测量。 |
+| <a id="v-9647cbe33084"></a>`get q:arch/rates.latency.tma_full_cyc` | 878 cyc measured &#124; tma_full_cyc | 接口列出的架构/类默认延迟，须看置信及来源；代码估计不升为硬件测量。 |
+| <a id="v-926963abd8b8"></a>`get q:arch/rates.load_patterns.items.cp_async_bulk_tensor` | 6673.6 GB/s unknown | — |
+| <a id="v-beafc44dc110"></a>`get q:arch/rates.load_patterns.items.cp_async_cg` | 6181.9 GB/s unknown | — |
+| <a id="v-bbe2d3f1341b"></a>`get q:arch/rates.load_patterns.items.ld_global_gather_random` | 1069.8 GB/s unknown | — |
+| <a id="v-cd247198a77c"></a>`get q:arch/rates.load_patterns.items.ld_global_v4_128b` | 6154.5 GB/s unknown | — |
+| <a id="v-1139ab9a1cc2"></a>`get q:arch/rates.load_patterns.items.ld_global_v4_rowgather` | 5687.2 GB/s unknown | — |
+| <a id="v-625f99303138"></a>`get q:arch/rates.load_patterns.items.ld_global_v8_256b` | 6756.8 GB/s unknown | — |
+| <a id="v-4fecb8902e1f"></a>`get q:arch/rates.load_patterns.items.st_global_scalar` | 2335.0 GB/s unknown | — |
+| <a id="v-75802b516095"></a>`get q:arch/rates.load_patterns.items.st_global_vec` | 6216.0 GB/s unknown | — |
+| <a id="v-40f6b3a0185b"></a>`get q:arch/rates.misc_rulings.cluster_barrier_cyc` | 356.46 cyc measured | — |
+| <a id="v-bbeea628d27b"></a>`get q:arch/rates.misc_rulings.cp_async_st12_refuted` | 6182.0 GB/s measured | — |
+| <a id="v-3e90d74cc00e"></a>`get q:arch/rates.misc_rulings.fence_proxy_async_cyc` | 145 cyc measured | — |
+
+## sfu_mufu 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 | 原条件与窗口 |
+| --- | --- | --- |
+| <a id="v-7236e73866af"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_COS.dep_latency_cyc` | 24.0 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-563b6dba3198"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_COS.peak_op_per_cyc_sm` | 15.979 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-a880fba4bfe7"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_COS.single_warp_issue_cyc_per_warp_instr` | 8.9794 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-79c9b12925fe"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_EX2.dep_latency_cyc` | 14.0 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-e02d639ae9a1"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_EX2.peak_op_per_cyc_sm` | 31.992 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-81231e5e30fa"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_EX2.single_warp_issue_cyc_per_warp_instr` | 4.0012 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-391dc8df7b6f"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_LG2.dep_latency_cyc` | 18.0 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-623a0f096c5d"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_LG2.peak_op_per_cyc_sm` | 16.0 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-f25d52b73df8"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_LG2.single_warp_issue_cyc_per_warp_instr` | 8.0012 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-9a6949cab09d"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_RCP.dep_latency_cyc` | null 无单标量；unknown &#124; 源投影没有单一数值 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 可构造的有效依赖未确认；检查编译器消链/CSE 及该项 measured_via。 |
+| <a id="v-f250b8f596b5"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_RCP.peak_op_per_cyc_sm` | 16.0 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-8c08d9cae967"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_RCP.single_warp_issue_cyc_per_warp_instr` | 8.0012 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-3fa61b723ec3"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_RCP_NOFTZ.dep_latency_cyc` | 42.0 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-c43be85e34cb"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_RCP_NOFTZ.peak_op_per_cyc_sm` | 14.051 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-c8babbd4fa11"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_RCP_NOFTZ.single_warp_issue_cyc_per_warp_instr` | 8.5325 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-bf8666d9adf3"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_RSQ.dep_latency_cyc` | 18.0 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-631b00a3adbe"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_RSQ.peak_op_per_cyc_sm` | 16.0 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-7fd108da5c67"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_RSQ.single_warp_issue_cyc_per_warp_instr` | 8.0012 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-95546b69ef32"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_SIN.dep_latency_cyc` | 24.0 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-ea6b20131fa3"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_SIN.peak_op_per_cyc_sm` | 15.979 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-79436ca26f73"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_SIN.single_warp_issue_cyc_per_warp_instr` | 8.9794 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+| <a id="v-5df9a874d013"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_TANH.dep_latency_cyc` | 18.0 measured &#124; 依赖链结果延迟 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-f1bad3f74c51"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_TANH.peak_op_per_cyc_sm` | 16.0 measured &#124; 每 SM 的峰值操作率 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 |
+| <a id="v-c8d18ca9b396"></a>`get q:arch/sfu_mufu.per_instruction.MUFU_TANH.single_warp_issue_cyc_per_warp_instr` | 8.0012 measured &#124; 单 warp 独立发起的边际周期/warp 指令 | 单 CTA/SM，clock64；全探针扫 ILP1–64、warp1–32 和依赖长度1–8。逐格查 SASS 与 NCU 管线。具体档位见单项字段。 单 warp 改独立累加器数取每轮时钟对累加器数的斜率；单项未给完整拟合时不补。 |
+
+## arch_res 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 |
+| --- | --- |
+| <a id="v-e2fba455836d"></a>`get q:code/arch_res.BANDWIDTH.DRAM` | B/s 无单标量；derived &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-752e0dbe5dd8"></a>`get q:code/arch_res.BANDWIDTH.DRAM_read` | B/s 无单标量；derived &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-75dd544d7c57"></a>`get q:code/arch_res.BANDWIDTH.DSMEM` | B/s 无单标量；derived &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-48cac5be1eb5"></a>`get q:code/arch_res.BANDWIDTH.SMEM_l1_read_legacy` | 745.0 B/cyc/SM unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-1e430789797e"></a>`get q:code/arch_res.BANDWIDTH.TMEM_rd` | 1800000000000.0 B/s/SM measured &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-a55c23ba1ade"></a>`get q:code/arch_res.BANDWIDTH.TMEM_wr` | 1024.0 B/cyc/SM measured &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-6abfbd1beed9"></a>`get q:code/arch_res.BANDWIDTH.rates%2Ebandwidth%2El2%2Epeak_at_16mb` | 29.4 TB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-5fc09d982575"></a>`get q:code/arch_res.BANDWIDTH.rates%2Ebandwidth%2Esmem2tmem` | 18.5 TB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-9a8930e7b966"></a>`get q:code/arch_res.BANDWIDTH.rates%2Ebandwidth%2Esmem_read` | 128.0 B/cyc/SM unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-b4e7299f353b"></a>`get q:code/arch_res.BANDWIDTH.rates%2Ebandwidth%2Esmem_write` | 111.0 B/cyc/SM unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-239440d2d1e9"></a>`get q:code/arch_res.CAPACITY.L2_bytes` | B 无单标量；derived &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-56d1b28cf534"></a>`get q:code/arch_res.CAPACITY.REG_32b` | reg32 无单标量；derived &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-417d26b79871"></a>`get q:code/arch_res.CAPACITY.SMEM_bytes` | B 无单标量；derived &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-85e969570e64"></a>`get q:code/arch_res.CAPACITY.TMEM_cols` | col 无单标量；derived &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-2b9550176f50"></a>`get q:code/arch_res.CAPACITY.max_blocks` | block 无单标量；derived &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-2a48c565b9b6"></a>`get q:code/arch_res.CAPACITY.max_warps` | warp 无单标量；derived &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-8b422d1f1521"></a>`get q:code/arch_res.LATENCY_CYC.DRAM` | cyc 无单标量；derived &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-1e6cbf034acb"></a>`get q:code/arch_res.LATENCY_CYC.L1` | cyc 无单标量；derived &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-c3b1fbd9276e"></a>`get q:code/arch_res.LATENCY_CYC.L2` | cyc 无单标量；derived &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-b6b4861b588b"></a>`get q:code/arch_res.LATENCY_CYC.MMA_N128` | cyc 无单标量；derived &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-539583de560a"></a>`get q:code/arch_res.LATENCY_CYC.TMA_full` | cyc 无单标量；derived &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-3403165e23ed"></a>`get q:code/arch_res.LATENCY_CYC.issue_cost%2Embar_arrive%2Edefault%2Eissue_occupancy_cyc` | 24 cyc unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-9282e7aabbc0"></a>`get q:code/arch_res.LATENCY_CYC.issue_cost%2Embar_wait%2Edefault%2Ecompletion_latency_cyc` | 487 cyc unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-43942b2addb5"></a>`get q:code/arch_res.LATENCY_CYC.issue_cost%2Embar_wait%2Edefault%2Eissue_occupancy_cyc` | 50 cyc unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-afd517618c3b"></a>`get q:code/arch_res.LATENCY_CYC.mbarrier` | cyc 无单标量；derived &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-44f2f28ff87a"></a>`get q:code/arch_res.LATENCY_CYC.rates%2Emisc_rulings%2Ecluster_barrier_cyc` | 356.46 cyc unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-729d1cdf0e7b"></a>`get q:code/arch_res.LOAD_PATTERNS.rates%2Eload_patterns%2Eitems%2Ecp_async_bulk_tensor` | 6673.6 GB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-c096a8e1d376"></a>`get q:code/arch_res.LOAD_PATTERNS.rates%2Eload_patterns%2Eitems%2Ecp_async_cg` | 6181.9 GB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-561e303b4b75"></a>`get q:code/arch_res.LOAD_PATTERNS.rates%2Eload_patterns%2Eitems%2Eld_global_gather_random` | 1069.8 GB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-7c253900ed96"></a>`get q:code/arch_res.LOAD_PATTERNS.rates%2Eload_patterns%2Eitems%2Eld_global_v4_128b` | 6154.5 GB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-731cbd38594a"></a>`get q:code/arch_res.LOAD_PATTERNS.rates%2Eload_patterns%2Eitems%2Eld_global_v4_rowgather` | 5687.2 GB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-de5027fb6602"></a>`get q:code/arch_res.LOAD_PATTERNS.rates%2Eload_patterns%2Eitems%2Eld_global_v8_256b` | 6756.8 GB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-9de8af300ef5"></a>`get q:code/arch_res.LOAD_PATTERNS.rates%2Eload_patterns%2Eitems%2Est_global_scalar` | 2335.0 GB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-f30d7ea2faf7"></a>`get q:code/arch_res.LOAD_PATTERNS.rates%2Eload_patterns%2Eitems%2Est_global_vec` | 6216.0 GB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+
+## estimate2 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 |
+| --- | --- |
+| <a id="v-4f3c91f9c04b"></a>`get q:code/estimate2._ACCUM_COLS.capacity%2Etmem%2Elegal_sizes` | [32, 64, 128, 256, 512] unknown；代码/跨架构表 |
+| <a id="v-82da97a44769"></a>`get q:code/estimate2.per_mma_k.f16` | 16 K-elem/mma measured；代码/跨架构表 |
+| <a id="v-74d725e48e56"></a>`get q:code/estimate2.per_mma_k.fp8` | 32 K-elem/mma measured；代码/跨架构表 |
+| <a id="v-0f36de46c59d"></a>`get q:code/estimate2.per_mma_k.nvf4` | 64 K-elem/mma measured；代码/跨架构表 |
+
+## facts 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 |
+| --- | --- |
+| <a id="v-4409543cbd96"></a>`get q:code/facts.ArchFacts.fp32_per_cyc_sm` | 87.0 op/cyc/SM measured；代码/跨架构表 |
+| <a id="v-9671bad888f5"></a>`get q:code/facts.ArchFacts.lat_hbm_cyc` | 665 cyc measured &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-05f2fc52c287"></a>`get q:code/facts.ArchFacts.mbarrier_latency_cyc` | 56 cyc measured；代码/跨架构表 |
+| <a id="v-fda5bf62254b"></a>`get q:code/facts.ArchFacts.sfu_per_cyc_sm` | 16.0 op/cyc/SM measured；代码/跨架构表 |
+| <a id="v-b6d1c360c4fc"></a>`get q:code/facts.ArchFacts.tma_full_latency_cyc` | 878 cyc measured；代码/跨架构表 |
+| <a id="v-736b971bd117"></a>`get q:code/facts._build_b300.dsmem_bulk_gb_s` | 42.0 GB/s measured &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-d7bf56ca51ee"></a>`get q:code/facts._build_b300.hbm_copy_tb_s` | 6.59 TB/s measured &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-b5e3f0e6ee1e"></a>`get q:code/facts._build_b300.lane_rate%2Efp32%2Eaggregate` | 87.0 unknown；代码/跨架构表 |
+| <a id="v-5f5f4a48c2e6"></a>`get q:code/facts._build_b300.lane_rate%2Efp64%2Eaggregate` | 1.68 unknown；代码/跨架构表 |
+| <a id="v-6c7a0287ddc7"></a>`get q:code/facts._build_b300.lane_rate%2Eint%2Eaggregate` | 63.0 unknown；代码/跨架构表 |
+| <a id="v-b1f24b6c96e0"></a>`get q:code/facts._build_b300.lane_rate%2Elsu%2Eaggregate` | 45.0 unknown；代码/跨架构表 |
+| <a id="v-7f710ba7af76"></a>`get q:code/facts._build_b300.lane_rate%2Esfu%2Eaggregate` | 16.0 unknown；代码/跨架构表 |
+| <a id="v-7493faa7dd26"></a>`get q:code/facts._build_b300.mbarrier_latency_cyc` | 56 cyc measured；代码/跨架构表 |
+| <a id="v-bab1f61dce90"></a>`get q:code/facts._build_b300.memory_system%2Ehbm%2Etotal_bw_tb_per_s` | 6.92 TB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-c2243a99873c"></a>`get q:code/facts._build_b300.mma_latency_by_n%2E128` | 64 cyc measured；代码/跨架构表 |
+| <a id="v-97ce02f0817f"></a>`get q:code/facts._build_b300.mma_latency_by_n%2E16` | 45 cyc measured；代码/跨架构表 |
+| <a id="v-b8f7595083dc"></a>`get q:code/facts._build_b300.mma_latency_by_n%2E256` | 128 cyc measured；代码/跨架构表 |
+| <a id="v-a05c66911dc1"></a>`get q:code/facts._build_b300.tma_full_latency_cyc` | 878 cyc measured；代码/跨架构表 |
+| <a id="v-9fdaa5e3b479"></a>`get q:code/facts._build_b300.tmem_col_bytes` | 512 B/col derived &#124; 程序/模型引用；代码/跨架构表 |
+
+## knowledge 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 |
+| --- | --- |
+| <a id="v-8dc7b86863e4"></a>`get q:code/knowledge._apply_memory_kb_overrides.rates%2Eload_patterns%2Eitems%2Ecp_async_bulk_tensor` | 6673.6 GB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-663658e4fd4b"></a>`get q:code/knowledge._apply_memory_kb_overrides.rates%2Eload_patterns%2Eitems%2Ecp_async_cg` | 6181.9 GB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-98e3ed3e08cf"></a>`get q:code/knowledge._apply_memory_kb_overrides.rates%2Eload_patterns%2Eitems%2Eld_global_gather_random` | 1069.8 GB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-188b0ce77387"></a>`get q:code/knowledge._apply_memory_kb_overrides.rates%2Eload_patterns%2Eitems%2Eld_global_v4_128b` | 6154.5 GB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-0e533166ed7a"></a>`get q:code/knowledge._apply_memory_kb_overrides.rates%2Eload_patterns%2Eitems%2Eld_global_v4_rowgather` | 5687.2 GB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-a6ea402b1a68"></a>`get q:code/knowledge._apply_memory_kb_overrides.rates%2Eload_patterns%2Eitems%2Eld_global_v8_256b` | 6756.8 GB/s unknown &#124; 程序/模型引用；代码/跨架构表 |
+| <a id="v-c9d74d6658fa"></a>`get q:code/knowledge._apply_memory_kb_overrides.tcgen05%2Ecp%2E128x256b%2Elatency_cyc` | 173.94 cyc measured &#124; 程序/模型引用；代码/跨架构表 |
+
+## 实例 的参数与测量口径
+
+| ATH 字段与授权查询 | 量、单位及状态 | 原条件与窗口 |
+| --- | --- | --- |
+| <a id="v-c485bcf7019e"></a>`get q:l2/gpu.cluster_cga.cluster_sync_barrier_cyc` | 380 measured | — |
+| <a id="v-0ff6d263804e"></a>`get q:l2/gpu.cluster_cga.cluster_sync_vs_block_barrier_x` | 5 measured | — |
+| <a id="v-4bd4cbdd920c"></a>`get q:l2/gpu.cluster_cga.dsmem_network.peer_read_bw_bytes_per_cycle` | 11 measured | — |
+| <a id="v-074b64c67aa7"></a>`get q:l2/gpu.cluster_cga.dsmem_network.peer_read_latency_cycles` | 223 measured | — |
+| <a id="v-2149cf5da2ee"></a>`get q:l2/gpu.cluster_cga.dsmem_network.peer_write_bulk_bandwidth_gbps` | 42 measured | — |
+| <a id="v-b0e22d4bb3d3"></a>`get q:l2/gpu.cluster_cga.dsmem_network.peer_write_bulk_issue_latency_cycles` | 48 measured | — |
+| <a id="v-96a4de0af198"></a>`get q:l2/gpu.cluster_cga.dsmem_network.scope` | 在同一 cluster 内，mapa 可用本地共享存储指针和 peer rank 形成目标 CTA 地址。这里的 cluster 边界限于一个 GPC。 unknown | — |
+| <a id="v-446aba635899"></a>`get q:l2/gpu.cluster_cga.role` | CGA 由 cluster launch 的多个 CTA 构成，可跨 SM、共享 DSMEM 寻址并执行 cluster.sync。卡上物理组件数不能据 CGA 数计算。 unknown | — |
+| <a id="v-3d08836c41bb"></a>`get q:l2/gpu.cluster_launch_control.query_cancel_available` | true measured | [ptxas] |
+| <a id="v-1268d1e177a9"></a>`get q:l2/gpu.cluster_launch_control.role` | 持久 kernel 可用 cluster launch control 试取消尚未派发的 CTA 工作，并查询是否取得该工作。实际成功和加速另查对应格。 unknown | — |
+| <a id="v-a01e8b1783b0"></a>`get q:l2/gpu.cluster_launch_control.try_cancel_available` | true measured | [sm_103a] |
+| <a id="v-4dccb5c8f2bf"></a>`get q:l2/gpu.gigathread_engine.kernel_launch_latency_us` | 2.4 measured | — |
+| <a id="v-e63a234bfeba"></a>`get q:l2/gpu.gigathread_engine.launch_grid_independent` | true measured | — |
+| <a id="v-b1b5cf5db9a5"></a>`get q:l2/gpu.gigathread_engine.launch_plus_sync_roundtrip_us` | 9.4 measured | — |
+| <a id="v-e7df36d9f447"></a>`get q:l2/gpu.gigathread_engine.writeback_overhead_us` | 35.0 reference-derived | — |
+| <a id="v-cf60f394817b"></a>`get q:l2/gpu.gsp.observability` | "blocked" blocked | — |
+| <a id="v-91d95d316073"></a>`get q:l2/gpu.pmu.fma_load_power_w` | 426 measured | — |
+| <a id="v-511f50bca90e"></a>`get q:l2/gpu.pmu.fma_load_throttle` | false measured | — |
+| <a id="v-97fa68bbb42f"></a>`get q:l2/gpu.pmu.idle_power_w` | 238 measured | — |
+| <a id="v-254b6b7a84f9"></a>`get q:l2/gpu.pmu.mma_load_throttle` | true measured | — |
+| <a id="v-3285defdcc8d"></a>`get q:l2/gpu.pmu.tdp_power_limit_w` | 1100 measured | — |
+
+## arch/issue_cost 的参数与测量口径
+
+| 参数、探针或派生请求 | 量、单位及状态 | 原条件与窗口 | 正式入口 |
+| --- | --- | --- | --- |
+| <a id="v-da5b6f62db45"></a>arch/issue_cost.mma.default.back_to_back_cyc.curve[0] · /also_measured/superseded/0 | 130.5 | 旧曲线在 in_flight=64 的投影为 130.5。新七点曲线覆盖旧数组，[0] 改为 45.8；不可认为两次实验都在相同并发度。 | `get q:arch/issue_cost.mma.default.back_to_back_cyc.curve[0]` |
+| <a id="v-84d2e5763a8f"></a>arch/issue_cost.tma_load.default.fixed_overhead_cyc · /also_measured/superseded/0 | 319.8 cyc measured-proxy | [NREP=2000, R=2..16]；线性 bulk 作为 TMA 固定成本代理给 319.8 cyc；专门 TMA 探针 325 cyc，相差约 1.6%。 | `get q:arch/issue_cost.tma_load.default.fixed_overhead_cyc` |
+| <a id="v-19f6c20562d0"></a>arch/issue_cost.tma_load.default.issue_occupancy_cyc · /also_measured/superseded/0 | 65.5 cyc measured-proxy | [NREP=2000, R=2..16]；旧线性 bulk 的 65.5 cyc 斜率混入 burst 末等待的完成成本，较 TMA 发起侧 44.8 cyc 高约 1.46 倍；保留两种窗口。 | `get q:arch/issue_cost.tma_load.default.issue_occupancy_cyc` |
+| <a id="v-ac9871686ae4"></a>arch/issue_cost.tmem_st.default.issue_occupancy_cyc · /also_measured/superseded/0 | 4.0 cyc/instr measured | [nrep=4000, 2-warp, R4, grid=1]；4.12 cyc 和 4.0 cyc/instr 来源于两种独立探针，后者 GPU2、nrep4000，前者 burst 以 wait::st 收尾。 | `get q:arch/issue_cost.tmem_st.default.issue_occupancy_cyc` |

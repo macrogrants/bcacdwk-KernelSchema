@@ -1,0 +1,250 @@
+designs:
+  root:
+    method: One CTA decodes weight nibbles into shared memory and uses register-accumulating mma.sync on a 128x64 output tile
+    workload: Whole Contract domain, including partial M tiles, with 66816 bytes of shared memory per CTA
+  umma_single_cta:
+    method: A producer, an issuer and decode warps feed one CTA's 128x128 UMMA tile and drain the result from TMEM
+    workload: SM103, M>32, N and K divisible by 128, with at most one wave of tiles in the representative single submission
+  pair_two_pass:
+    method: A separate kernel decodes B into global BF16, then two persistent CTAs own each 256x512 pair tile through its whole K reduction
+    workload: SM103, M>32, N divisible by 512 and K by 64, with tensor maps, cluster pairs and 2*N*K bytes for decoded B
+  pair_stream_k:
+    method: Persistent CTA pairs divide K stages among slots, exchange FP16 boundary partials through flags and finish split tiles in the trailing slot
+    workload: Large long-K pair shapes on SM103 with M>32, N divisible by 512, K by 64, two scratch allocations and cluster notifications
+    parents:
+      pair_two_pass: ws50sk keeps ws50b's paired CTAs and group-major tile order while splitting K stages across Stream-K slots
+  split_k_reduce:
+    method: Single CTAs write two FP32 partial planes over K, then a separate reduction kernel merges the planes and writes BF16 output
+    workload: SM103, M>32, N divisible by 128, K by 256 and M*N by 4, with 8*M*N bytes of scratch for the two-plane design
+  weight_band_mma:
+    method: A CTA owns 32 weight rows and all K, swaps MMA operands and merges four warp partials before scattering transposed results
+    workload: SM103, M<=16, BF16 warp MMA and 82304 shared bytes per CTA for the representative MP16 band
+  simt_warp_row:
+    method: A warp owns one weight row, preloads weights into registers, accumulates even and odd FFMA chains and shuffles to lane zero
+    workload: One token with K/512 in {5,8,24}, per-lane register storage, exact narrow-format decode and warp reduction
+changes:
+  persistent_tiles:
+    type: local
+    baselines:
+      umma_single_cta:
+        - DESIGN.Work_schedule::MAIN.Schedule.Worker_assignment
+        - DESIGN.Tile_pipeline::MAIN.Storage.acc
+      weight_band_mma:
+        - DESIGN.Work_schedule::MAIN.Schedule.Worker_assignment
+        - DESIGN.Tile_pipeline::MAIN.Storage.stg
+    workload: Multiple tiles per resident CTA or multiple bands per resident slot expose a cross-work transition
+    details:
+      - Limit tiles to sm_count() resident CTAs or bands to 2*sm_count(). Stride by the grid size, carry ring phase across work, reset the accumulator for each tile and allocate TMEM and barriers once per CTA
+      - In cfg76 eight warp leaders release the previous TMEM result. In cfg249 all 256 decode threads arrive. The issuer waits before reusing the accumulator
+      - Persistent bands alternate two stg_done slots. smv10/11/13 expect four arrivals and smv12 expects six. smv10/11 also synchronize the CTA twice per band
+      - smv9 has a single merge barrier. The source reports bitwise equivalence for ws10fw and smv10/11. In ws26 the per-tile accumulator reset and ordered K traversal follow from the kernel body
+  inline_pair_decode:
+    type: local
+    baselines:
+      pair_two_pass:
+        - DESIGN.Work_schedule::DEQUANT
+        - DESIGN.Work_schedule::Flow.Handoff.wq
+        - DESIGN.Tile_pipeline::MAIN.Storage.b_ring
+    workload: SM103 pair tiles with inline packed-B decoding and room for two packed and two decoded slots
+    details:
+      - Drop the B scratch and dequant launch. BK grows from 64 to 128, input rings shrink from four stages to two, and one launch needs no PDL
+      - TMA supplies packed B. Warps 0-7 read four uint4 values, release the packed slot early, prefetch row scales with LDG, decode into BDQ and later drain TMEM
+      - After 256 decode arrivals, local tid0 signals rank zero remotely. cfg94 uses early release. Forced cfg77/78/96/98/100 are related ws27 controls
+  split_epilogue:
+    type: local
+    baselines:
+      pair_two_pass:
+        - DESIGN.Tile_pipeline::MAIN.EPILOGUE_HALF0
+        - DESIGN.Tile_pipeline::MAIN.EPILOGUE_HALF1
+        - DESIGN.Tile_pipeline::MAIN.Storage.acc
+    workload: Inline-decode pair tiles with enough work to amortize 576 threads per CTA
+    details:
+      - cfg101 combines inline_pair_decode with a dedicated epilogue. Add eight warps at threads 320-575 to the 320-thread design so decoding and draining can overlap
+      - Warps 10-13 and 14-17 release separate 256-column TMEM halves. Each local gate needs four warp leaders and the remote gate needs two CTAs. The register limit is 113 per thread
+  fp16_operands:
+    type: local
+    baselines:
+      umma_single_cta:
+        - DESIGN.Math_reshape::wq
+        - DESIGN.Tile_pipeline::MAIN.Storage.bdq_ring
+      weight_band_mma:
+        - DESIGN.Math_reshape::wq
+        - DESIGN.Tile_pipeline::MAIN.Storage.wq_frag
+      split_k_reduce:
+        - DESIGN.Math_reshape::wq
+        - DESIGN.Tile_pipeline::MAIN.Storage.bdq_ring
+    workload: The caller stream orders an FP16 A prepass before the GEMM and scratch growth invalidates captured addresses
+    details:
+      - Convert BF16 A to FP16 in reusable global scratch and bind its tensor map. Decode B directly to FP16, switch MMA operand formats and keep the two-byte ring element size
+      - The band prepass handles BF16 pairs and the ws27f prepass handles uint4. cfg217/218/219 launch plainly and cfg249 uses PSS. cfg128-131, 154 and 204-207 also have FP16 operand forms. Split-K controls cfg149-151 also convert operands
+      - The source reports exact conversion on sampled inputs near magnitude 350, with possible one-ULP changes below 2^-14. Split-K operand controls still store FP32 partials
+  weights_first:
+    type: local
+    baselines:
+      umma_single_cta:
+        - DESIGN.Tile_pipeline::MAIN.PRODUCER
+        - DESIGN.Tile_pipeline::MAIN.ISSUER
+    workload: A separate A conversion is pending and the persistent main kernel can issue its independent weight loads
+    details:
+      - In cfg249 preflight the first four weight boxes before griddepcontrol.wait. Split one 40960-byte full-barrier announcement into separate W and A arrivals with the same total bytes
+      - Later stages and tiles retain two arrivals. The source reports bitwise equality with the corresponding FP16 arm without preflight
+  weight_slab:
+    type: local
+    baselines:
+      simt_warp_row:
+        - DESIGN.Tile_pipeline::MAIN.Storage.w_row
+        - DESIGN.Tile_pipeline::MAIN.Storage.s_row
+    workload: One token with K/512 in {5,8,24} and shared memory for a weight and scale slab
+    details:
+      - TMA stages W and scales while A still uses per-lane LDG. gvt uses two boxes and one barrier. gvt2 and gvt4 use three boxes and two barriers. gvt3 uses S+1 boxes for S=3 or 4
+      - TMA zero-fills missing rows. gvt waits then exits out of bounds. gvt2/3 guard the final store. gvt4 computes two rows per warp and guards both stores, halving the grid to ceil(N/16)
+      - cfg248 selects gvt4. Related forced or unselected controls are cfg236/237/238/245/247. The source ties equivalence with cfg170 to the ascending blocks and identical FP32 chains
+  wide_boxes:
+    type: local
+    baselines:
+      weight_band_mma:
+        - DESIGN.Tile_pipeline::MAIN.Storage.w_ring
+        - DESIGN.Tile_pipeline::MAIN.Storage.sf_ring
+        - DESIGN.Tile_pipeline::MAIN.Storage.a_ring
+    workload: Wide 64-row bands with K divisible by 512, FP16 A and room for the selected ring depths
+    details:
+      - Double BK from 256 to 512 and halve K stages. Per 512 K positions replace twelve fills with three and announce each box's actual bytes
+      - Use a 3-D W box of 128 bytes x 64 rows x 2 and a 3-D A box of 64 FP16 x MP rows x 8, both SW128. A zero-fills rows past M. The 2-D scale box is 32 bytes x 64 rows without swizzle
+      - Production uses BNw=64 and fp16_operands. Short K=2560 and thin grids were excluded. Forced deeper rings (cfg,MP,W,A) are (222,16,8,4), (223,8,8,6), (224,32,4,4)
+  pdl_pair:
+    type: local
+    baselines:
+      pair_two_pass:
+        - DESIGN.Work_schedule::Flow.Launch
+        - DESIGN.Work_schedule::Flow.Handoff.wq
+      split_k_reduce:
+        - DESIGN.Work_schedule::Flow.Launch
+        - DESIGN.Work_schedule::Flow.Handoff.part
+    workload: Two submissions can overlap startup and the consumer waits before accessing the predecessor's output
+    details:
+      - cfg119 and cfg144 enable PSS on the second launch. The producer or reducer waits at griddepcontrol.wait. cfg123 and cfg148 disable PSS
+      - The cfg119 dequant trigger is zero and cfg144 has no explicit producer trigger. Forced cfg120/179 use a fence and early trigger after stores. cfg176 is plain, cfg175/179 use PSS
+      - cfg249 pairs its newly added A pass with a PSS main launch. The single-launch UMMA design alone has no pair. The public enable_pdl argument never reaches launch_mm
+  activation_preload:
+    type: parameter
+    baselines:
+      simt_warp_row: ['DESIGN.Tile_pipeline::MAIN.Storage.a_chunk']
+    workload: MP=1 and K/512 in {5,8,24}
+    details: [With AP=0 load each A chunk at use. AP=1 preloads the whole row with the weights into two NB-element uint4 arrays. NB=8 adds 64 registers per lane]
+  token_rows:
+    type: parameter
+    baselines:
+      weight_band_mma:
+        - DESIGN.Math_reshape::mp
+        - DESIGN.Tile_pipeline::MAIN.Storage.w_ring
+        - DESIGN.Tile_pipeline::MAIN.Storage.a_ring
+    workload: M in 1..32, with the chosen MP covering all valid rows
+    details:
+      - 'smv9 (cfg, MP, W rings, A rings): (191,8,8,8), (192,16,8,4), (193,32,8,2)'
+      - The representative uses MP16. mpad=min(M,MP), A_STAGE=MP*BK*2 bytes, ldmatrix x2/x4 and the guarded write follow MP
+      - cfg231 uses MP32 with four A rings. smv5 forced (cfg,MP,W rings) settings are (141,8,10), (142,8,16) and (143,16,12). Keep the separate smv13 settings in wide_band_chain
+  band_width:
+    type: parameter
+    baselines:
+      weight_band_mma:
+        - DESIGN.Math_reshape::part
+        - DESIGN.Tile_pipeline::MAIN.Storage.stg
+    workload: The weight-row partition and the corresponding warp partials fit the band shape
+    details:
+      - With BK256, BNw=32/64 gives 4/8 KiB weight slots and 512/1024-byte scale slots. N/BNw CTAs compute four/two K partials with two/four output warps and 12/8 KiB of merge storage
+      - cfg191-193 use 32 rows, cfg231 uses 64 and cfg217-219 use 64 with BK512 boxes. The reduction order changes with the warp partition. The source reports tolerance agreement
+  tile_order:
+    type: parameter
+    baselines:
+      umma_single_cta:
+        - DESIGN.Work_schedule::MAIN.Mapping
+        - DESIGN.Tile_pipeline::MAIN.Storage.bdq_ring
+      pair_two_pass:
+        - DESIGN.Work_schedule::MAIN.Mapping
+        - DESIGN.Tile_pipeline::MAIN.Storage.b_ring
+      pair_stream_k: ['DESIGN.Work_schedule::MAIN.Mapping.Strategy']
+    workload: The corresponding single-CTA or pair tile and launch constraints hold on SM103
+    details:
+      - Single CTA uses 128x128, BK128, A/BP/BDQ depths 4/4/2. The 256x512 pair uses BK64 and four A and B slots. The bindings are specific to each full design
+      - Pair cfg124/125/126/127/262 set group_m to 2/4/1/16/32 respectively. Production cfg119 uses 16 at ceil(M/256)>=10, else 8
+      - The stream-K pair-to-block mapping takes group_m=4/8/16 via gm75, with 8 in the baseline. Single-CTA cfg54/55 use 4/16
+      - Output stores use four 16-byte or two 32-byte writes. cfg99 uses the narrower single-CTA variant. L2 promotion resets to 128 bytes on entry and reaches 256 for the pair and cfg73 arms
+  split_count:
+    type: parameter
+    baselines:
+      split_k_reduce:
+        - DESIGN.Math_reshape::sk
+        - DESIGN.Math_reshape::part
+        - DESIGN.Work_schedule::REDUCE
+    workload: SM103, M>32, K>=2560, N and K divisible by 128, and M*N divisible by 4
+    details:
+      - The representative uses sk=2. Let Ta=K/128 and tiles=ceil(M/128)*(N/128). Try c=2..8 in ascending order if Ta%c=0 and Ta/c>=8, for 0<tiles<148 or 148<=tiles<=192 with Ta>=96
+      - Start sk=1 with best=ceil(tiles/148)*(Ta*1200+2400). For c, cost=ceil(tiles*c/148)*(Ta/c*1200+2400)+floor(c*M*N/500). Update both best and sk only if 20*cost<19*best
+      - P has sk*M*N FP32 elements and REDUCE processes M*N/4 vectors. At K=2560 only c=2 survives. Forced cfg145/146/155 fix 2/4/3. FP16-operand controls use an extra A pass and retain FP32 P
+  weights_first_chain:
+    type: combination
+    baselines:
+      umma_single_cta:
+        - DESIGN.Work_schedule::Flow.Launch
+        - DESIGN.Tile_pipeline::MAIN.PRODUCER
+    workload: Multiwave single-CTA tiles with FP16 A scratch and an independent W preflight
+    details:
+      - cfg249 combines persistent_tiles, fp16_operands, weights_first and pdl_pair. Run ws27f::a2f_pass_kernel then ws10fw::w4a16_ws10fw_kernel with PSS and grid=min(tiles,sm_count())
+      - The W preflight can start before the A pass completes. The A map names its FP16 scratch, the full gate accounts for both arrivals and the persistent ring spans tiles. The graph allowlist omits cfg249
+  wide_band_chain:
+    type: combination
+    baselines:
+      weight_band_mma:
+        - DESIGN.Work_schedule::Flow.Launch
+        - DESIGN.Tile_pipeline::MAIN.Storage.w_ring
+    workload: SM103, 2<=M<=32, K%512=0, K>=4096 and N/64>=sm_count()
+    details:
+      - Combine persistent_tiles, fp16_operands, wide_boxes and token_rows at BNw=64. The plain FP16 prepass has trig=0, the plain main launch reads that scratch and grid=min(N/64,2*sm_count())
+      - 'smv13 (cfg, MP, W rings, A rings): (217,8,4,4), (218,16,4,2), (219,32,2,2)'
+      - The W and A boxes each span 512 K positions. The scale box spans 64 rows. Each MP changes the A footprint and valid row count. Eligible repeats can replay both launches together
+code_selects:
+  - details:
+      - Model reads BF16NVFP4_CFG once at construction, default 0 for auto. The frozen forward passes that cfg to mm. It omits backend, out_dtype, block_size and enable_pdl
+      - A positive cfg requests its guarded implementation. Force 171 for activation_preload or 76 for ws26 persistent tiles. The Python BF16NVFP4_GRAPH wrapper defaults off. Native graph selection runs inside launch_mm
+  - details:
+      - In the Contract, auto on a device other than SM103 selects use=1. The final unmatched case runs the root w4a16_kernel
+      - On SM103 at M=1, NB=K/512 is 5, 8 or 24. N*K>32000000 selects cfg248 with weight_slab. Otherwise cfg170 selects simt_warp_row with AP=0
+      - After the single-token test on SM103, M<=32, K%512=0, K>=4096 and N/64>=sm_count() select 217 for M<=8, 218 for M<=16, else 219
+      - For remaining 2<=M<=32 inputs, let G=N/64, C=2*sm_count() and F=(M<=16 and (K/256)*ceil(G/C)>=16). The Contract already makes K and N divisible by 256 and 64 respectively
+      - With F and G>C choose 128/205 for M<=8/otherwise. With F and G<=C choose 191/192 for M<=8/otherwise if N<=4096, or 128/129 for the same two M classes if N>4096
+      - With F false and G>C the code selects 201/202/207 for M<=8/16/32 respectively. Only 207 can occur in this branch for the declared (N,K) pairs
+      - With F false and G<=C select 191 for M<=8, then 192 for M<=16, then 193 for N<=4096, then 231 for G<=sm_count(), else 140
+      - Within 128..192 SMs the surviving small-M band arms are 191/192/193, 231 and 217/218/219. A lower or higher SM count can move a legal input to 128/129/205/207 or 140
+      - The K%256 mismatch tails 82/20/11 have no witness in the Contract. cfg128/129 are smv6 FP16, 205/207 are persistent smv11 FP16 and 140 is smv5 BF16
+  - details:
+      - For SM103 and M>32 in the Contract let P=ceil(M/256)*(N/512) and T=ceil(M/128)*(N/128). Test the following pair branches before split_count or the single-CTA branch
+      - If P>=120 set G=min(P,floor(sm_count()/2)), R=ceil(P/G), W=G*R-P. K>=8192 and W>=8*R-5 select cfg176 pair_stream_k. Otherwise select cfg119 pair_two_pass
+      - Otherwise when K<=4096 and P>=64, N/512<10 would select cfg29 but no declared pair qualifies. In the 100*P<6364*ceil(P/74) branch T<148 would select cfg76, but T>=4*P>=256 for every legal input there
+      - In that low-occupancy branch at T>=148 select cfg119 only for K<=2560 and 154+116*ceil(T/148)>=(820 if N<=6656 else 854). Otherwise select cfg249 weights_first_chain
+      - In the remaining K<=4096, P>=64 branch select cfg101 for P>floor(sm_count()/2), else cfg94 for K>=4096, else cfg119. No shape reaches cfg101 at 148 SMs. At 128 SMs (M,N,K)=(1025,6656,2560) selects split_epilogue
+      - After both pair branches, sk_pick>1 from split_count selects cfg144 split_k_reduce. Otherwise ws10_big holds on all remaining Contract shapes. For T<148 it selects cfg28 umma_single_cta
+      - At T>=148 let r=ceil(P/74), c249=154+541*ceil(T/148), c119=r*(K/64)*8+(170 if r=1 else 10) and c176=8*floor(P*(K/64)/74)+400
+      - With K>=8192 and P>0 test r>=2 and 100*c176<=97*c249 first for cfg176, then 100*c119<=97*c249 for cfg119. Otherwise select cfg249. Later auto fallbacks 10 and 5 have no Contract witness
+  - details: ['After cfg119 selection, failure to allocate decoded B relaunches the ws10 single-CTA kernel. For cfg144, sk=1 or missing FP32 P similarly skips the reduction and runs ws10']
+  - details:
+      - On SM103 with M>32, K%64=0, N%512=0 and both workspaces available, cfg175/176/177/178/179/180 launch pair_stream_k with gm75=8/8/16/4/8/8 respectively for changes.tile_order
+      - These six arms raise if the B or partial/flag allocation fails. cfg249 and small-M FP16 arms raise on missing A scratch. Scratch growth invalidates captured addresses and advances the graph epoch
+  - details:
+      - For the native graph key use all five pointers, M, N, K, resolved cfg and epoch. A new key runs plainly, an eligible second call captures and immediately replays, and a cached executable replays on the caller stream
+      - The native graph list includes 28,119,144,176,191-193,217-219. It also includes 128/129 and 205/207, plus 170/171 only when N>=8192 and N*K<=32000000. Arms 76,94,101,140,231,248,249 submit directly
+      - Failed capture setup disables new captures. Failed end/instantiation runs the recorded work once on the caller stream. A failing cudaGraphLaunch raises. A preexisting executable is looked up before g_graph_ok
+coverage:
+  - details:
+      - The whole-domain root overlaps every specialization. Both pair shapes overlap. split_k_reduce and umma_single_cta intersect, as do weight_band_mma and simt_warp_row at M=1
+      - The six non-root files define all three Design regions locally. None of the fifteen changes applies to root
+      - All five (N,K) pairs share one Contract. Forced cfg4 and 160-162 transpose small-M tcgen05 output from TMEM. cfg2/3 use cp.async and separate commits. The early sm/sm2/sm2m/sm3/sm29 variants also use TMEM
+      - Among the large-M experimental pair and single-CTA families, ws3 has cluster-8 A multicast and ws51 has cluster-4 B multicast. Both remain outside the seven full designs. tma256's full kernel has no launch
+      - smv5/6/10/11/12/13/14/16/17/18 also vary staging, software pipelining or scale loads inside the band family. Forced profiling or DMA-only paths do not produce Contract outputs
+  - details:
+      - The native source uses floor(sm_count()/2) for pair capacity. split_count instead uses 148 even on another SM count. At (M,N,K)=(64,8192,2560), sk=2 selects cfg144
+      - At (513,4096,12288) split_count keeps sk=3 with cost 175807. The next candidate, sk=4 at 172809, misses the required 5% gain over the current best
+      - Source comments report stream-K FP16-partial rel_l2 of 3.3e-4..5.9e-4, K reassociation of 5.6e-5..6.8e-5 and cfg249 vs cfg28 within 1e-5. These are source reports
+  - details:
+      - The separate fixed-shape NCU run records 148 SMs. Cases 0/1/3 used gv/smv14/ws10, 2/4/7/8 used ws50b, 5/9 used ws50sk, and 6 used the smv6 A prepass followed by smv13
+      - The certificate reports timing and acceptance without a launch binding. The NCU kernel names identify those profiling repetitions only. Graph replay in the certification run remains unverified
+      - The certificate marks fixed/domain full_pass for ten cases each. Their geometric means are 76.02294196898362 and 58.8889933224993 microseconds. It gives no domain shapes or per-call graph hits. The fixed NCU profiling repetitions on 148 SMs did not sample cfg144.
